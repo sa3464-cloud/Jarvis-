@@ -172,6 +172,7 @@ class Handler(BaseHTTPRequestHandler):
         files = {'/': (UI / 'voice.html', 'text/html; charset=utf-8'),
                  '/voice.js': (UI / 'voice.js', 'text/javascript'),
                  '/voice.css': (DASHBOARD_ASSETS / 'style.css', 'text/css'),
+                 '/jarvis-core.png': (DASHBOARD_ASSETS / 'jarvis-core.png', 'image/png'),
                  '/dashboard.js': (DASHBOARD_ASSETS / 'dashboard.js', 'text/javascript'),
                  '/voice-capture.js': (UI / 'voice-capture.js', 'text/javascript')}
         if path not in files:

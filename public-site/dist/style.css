@@ -213,12 +213,13 @@ progress { display: block; width: 100%; accent-color: var(--accent); margin-top:
   mask-image: radial-gradient(circle closest-side, transparent 95%, black 96%, black 98%, transparent 99%);
 }
 .reactor-center {
-  width: 43%;
-  display: grid;
-  place-items: center;
-  border: 1px solid #3a7185;
-  background: radial-gradient(circle at 30% 22%, #25576d, #13333f 74%);
-  box-shadow: inset 0 0 18px #72c3df25, 0 0 24px #16495780;
+  width: 82%;
+  background: url("jarvis-core.png") center / contain no-repeat;
+}
+.reactor-center .waveform {
+  position: absolute;
+  inset: 62% 0 auto;
+  justify-content: center;
 }
 .waveform { display: flex; align-items: center; gap: 6px; height: 29px; }
 .waveform i { display: block; width: 5px; height: 7px; min-height: 4px; border-radius: 5px; background: currentColor; box-shadow: 0 0 8px #4cd8fb83; }
