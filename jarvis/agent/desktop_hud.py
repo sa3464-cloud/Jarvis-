@@ -1,6 +1,8 @@
 """Original kinetic hologram geometry and spring motion for the desktop overlay."""
 from dataclasses import dataclass
 import math
+from pathlib import Path
+import tkinter as tk
 
 
 TRANSPARENT = '#010002'
@@ -9,6 +11,7 @@ INK = '#d7f8ff'
 MUTED = '#88b5c7'
 WIDTH, HEIGHT = 651, 346
 CORE_Y = 150
+CORE_ART = Path(__file__).resolve().parents[2] / 'public-site' / 'dist' / 'jarvis-core.png'
 PANEL_W = 378
 PANEL_Y, PANEL_H = 32, 278
 COLORS = {
@@ -67,6 +70,8 @@ def rectangle(x, y, radius):
 class Hologram:
     def __init__(self, canvas):
         self.canvas = canvas
+        artwork = tk.PhotoImage(master=canvas, file=str(CORE_ART))
+        self.core_images = (artwork.subsample(3), artwork.subsample(7))
         self.buttons = {}
         self.angle = 0.0
         self.speed = VELOCITY['idle']
@@ -138,6 +143,7 @@ class Hologram:
                 distance = 96 + (i % 4) * 3 + math.sin(now * 2 + i) * 3 * motion
                 px, py = x + math.cos(angle) * distance, y + math.sin(angle) * distance
                 self.circle(px, py, 1.8 if i % 5 == 0 else 1, '', accent if i % 5 == 0 else '#235466')
+        self.canvas.create_image(x, y, image=self.core_images[compact], tags=('scene', 'core-art'))
         self.circle(x, y, radius, '#1c5366')
         for offset in (0, 120, 240):
             self.arc(x, y, radius, phase + offset, 50, accent, 2)
@@ -155,22 +161,16 @@ class Hologram:
             self.arc(x, y, radius + 5, 90, -min(359.9, 360 * progress), accent, 2)
         if state == 'complete' and pulse > 0 and motion:
             self.circle(x, y, radius + 6 + (1 - pulse) * 13, accent, width=2 if pulse > .5 else 1)
-        self.circle(x, y, radius * .64, '#398098', '#0a2635', width=2)
-        self.circle(x, y, radius * .57, '#254d63', '#0b2231')
         if compact:
-            self.text(x, y, 'J', 19, accent)
             self.text(x, y + 56, 'Restore', 9, MUTED)
             return
-        self.text(x, y - 12, 'J A R V I S', 15, accent)
         if waveform and state in ('standby', 'listening', 'speaking'):
             points = []
             for i, sample in enumerate(waveform):
                 amplitude = max(-1, min(1, sample * (4 if state != 'speaking' else 1)))
-                points.extend((x - 39 + i * 78 / max(1, len(waveform) - 1), y + 15 + amplitude * 24))
+                points.extend((x - 39 + i * 78 / max(1, len(waveform) - 1), y + 30 + amplitude * 16))
             if len(points) > 3:
                 self.line(*points, color=accent, width=2)
-        else:
-            self.text(x, y + 14, 'A I   C O R E', 8, MUTED)
         self.text(x, 263, state.upper(), 10, accent)
         self.chip(x - 59, 292, 58, 'Dismiss' if panel > .6 else 'Panel', 'panel', INK)
         self.chip(x + 1, 292, 51, 'Minimize', 'minimize', INK)
