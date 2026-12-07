@@ -631,7 +631,13 @@ class Desktop:
                 if not result.get('model_missing'):
                     self.history = [*self.history, {'role': 'user', 'content': self.question},
                                     {'role': 'assistant', 'content': text}][-20:]
-                self.display(self.question + '\n\n' + text)
+                citations = [f'[{item["id"]}] {item["file"]}' +
+                             (f' - {item["url"]}' if item.get('url') else '')
+                             for item in result.get('sources', []) if 'id' in item]
+                sections = [self.question, text]
+                if citations:
+                    sections.append('\n'.join(citations))
+                self.display('\n\n'.join(sections))
                 if self.voice_enabled.get() and not self.hidden and result.get('spoken', '').strip():
                     self.change_state('thinking', 'Preparing spoken reply')
                     self.run('audio', lambda text=result['spoken']: self.console.speech(text))

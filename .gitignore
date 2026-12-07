@@ -3,3 +3,4 @@ __pycache__/
 *.pyc
 jarvis/memory/*.md
 jarvis/.secrets/
+jarvis/memory/agents/

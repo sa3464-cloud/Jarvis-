@@ -4,7 +4,7 @@ import re
 import webbrowser
 from urllib.parse import urlsplit, urlunsplit
 
-from . import conversation, data
+from . import agents, conversation, data
 from .email import spoken_summary
 
 SITES = {'youtube': 'https://www.youtube.com', 'google': 'https://www.google.com',
@@ -95,7 +95,13 @@ def read_inbox():
             'card': {'type': 'inbox', 'account': account, 'messages': messages}}
 
 
-def execute(question, history=None):
+def execute(question, history=None, *, agent=None):
+    if agent is not None:
+        return agents.run(agent, question, history)
+    if isinstance(question, str) and question.startswith('/'):
+        command, _, prompt = question[1:].partition(' ')
+        if command in agents.ON_DEMAND:
+            return agents.run(command, prompt, history)
     history = conversation.validated_history(history or [])
     action, target = intent(question)
     if action == 'conversation' and history and history[-1].get('role') == 'assistant' and history[-1].get('content') == PRIORITIES_QUESTION:

@@ -251,7 +251,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, {'detected': bool(text)})
             payload = json.loads(body)
             if path == '/api/chat':
-                return self.reply(200, tools.execute(payload.get('question'), payload.get('history', [])))
+                return self.reply(200, tools.execute(payload.get('question'), payload.get('history', []),
+                                                     agent=payload.get('agent')))
             if path == '/api/speak/local':
                 return self.reply(200, voice.speak(payload.get('text'), approved=approved, local=True), 'audio/wav')
             if path == '/api/speak':

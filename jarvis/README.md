@@ -34,6 +34,39 @@ The full canvas graph UI and permanent memory tools remain to be built.
 The local Command Center brings speech, text conversation, and inbox summaries
 into one interface.
 
+## Agent modes
+
+Type a slash command in the desktop panel or Command Center, or pass an
+`agent` field alongside `question` and `history` to `POST /api/chat`.
+
+| Agent | How to run | Behavior |
+| --- | --- | --- |
+| `simple` | `/simple Explain photosynthesis` | Single-turn chat using the configured model. |
+| `orchestrator` | `/orchestrator Compare this with my notes` | Uses chat history and selects a read-only note lookup or calculation when needed. |
+| `native_react` | `/native_react Compare the research plans in my notes` | Runs up to three action and observation cycles using the note index and calculator. |
+| `deep_research` | `/deep_research How does spaced repetition work?` | Searches local notes and English Wikipedia, follows up in the local index, and returns numbered sources. Use public search terms because the query is sent to Wikipedia. |
+| `native_openhands` | `/native_openhands Calculate 15 percent of 240` | Generates and evaluates a limited Python arithmetic expression. |
+| `morning_digest` | Worker | Produces a daily briefing and WAV using Windows speech. |
+| `monitor_operative` | Worker | Reports changes to matching note excerpts and stores compressed observations across restarts. |
+| `operative` | Worker | Revisits a topic using matching notes and relevant reports from earlier runs. |
+
+The on-demand agents with tools and the `operative` worker use local Ollama.
+From the repository root:
+
+```powershell
+python -m jarvis.agent.worker morning_digest --daily-at 08:00
+python -m jarvis.agent.worker monitor_operative "research project" --interval 300
+python -m jarvis.agent.worker operative "review study plan progress" --interval 900
+```
+
+Run each worker in its own process. Leave it running to keep the schedule active,
+or add `--once` to perform one check. The digest uses the computer's local time
+and writes one WAV per day under `jarvis/memory/agents/`. For calendar, health,
+and news, place dated entries in notes named `Calendar.md`, `Health.md`, and
+`News.md` in a configured source folder. The worker reads the snapshots as
+written. Add `--email` to include Gmail through the interactive sign-in below
+in real mode. The WAV and the workers' SQLite history are gitignored.
+
 ## Email connection
 
 Read-only Gmail sign-in is implemented for `sa3464@njit.edu`. It requires your

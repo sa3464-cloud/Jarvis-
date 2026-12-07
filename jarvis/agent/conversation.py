@@ -101,15 +101,15 @@ def validated_history(history):
     return cleaned
 
 
-def answer(question, history=None):
+def answer(question, history=None, *, plain=False, local_only=False, instructions='', context='',
+           local_timeout=90):
     if not isinstance(question, str) or not question.strip() or len(question) > 4000:
         raise ValueError('Question must contain 1–4,000 characters.')
     history = validated_history(history or [])
     config = voice.settings()
     sources = []
-    context = ''
     # Retrieve only for an explicit personal-file question, never for small talk.
-    uses_notes = re.search(r'\b(my notes|my files|search brain|search notes|search my)\b', question, re.I)
+    uses_notes = not plain and re.search(r'\b(my notes|my files|search brain|search notes|search my)\b', question, re.I)
     if uses_notes:
         index = vault.build_index()
         sources = vault.search(index, question, limit=3)
@@ -117,10 +117,12 @@ def answer(question, history=None):
             {'file': item['file'], 'text': item['text'][:2000]} for item in sources])
         if not sources:
             context += '\nNo matching source files were found. Do not invent their contents.'
-    key = '' if uses_notes else config.get('GROQ_API_KEY', '').strip()
+    key = '' if uses_notes or local_only else config.get('GROQ_API_KEY', '').strip()
     provider = 'Groq' if key else 'Local Ollama'
     model = (config.get('GROQ_MODEL') or GROQ_MODEL) if key else config.get('OLLAMA_MODEL', 'llama3.2:3b')
-    system = SYSTEM if key else SYSTEM + '\nUser profile (data):\n' + data.profile()
+    system = SYSTEM if key or plain else SYSTEM + '\nUser profile (data):\n' + data.profile()
+    if instructions:
+        system += '\n' + instructions
     messages = [{'role': 'system', 'content': system}]
     messages += history
     messages.append({'role': 'user', 'content': question + context})
@@ -140,7 +142,8 @@ def answer(question, history=None):
             if gpu is not None:
                 options['num_gpu'] = int(gpu)
             result = _local('/api/chat', {'model': model, 'messages': messages,
-                                        'stream': False, 'options': options, 'keep_alive': '15m'})
+                                        'stream': False, 'options': options, 'keep_alive': '15m'},
+                            timeout=local_timeout)
             text = result.get('message', {}).get('content', '')
         if not isinstance(text, str) or not text.strip():
             raise RuntimeError(f'{provider} returned no answer. Try again.')

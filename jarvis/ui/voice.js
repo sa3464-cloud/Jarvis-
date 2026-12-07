@@ -103,7 +103,20 @@ async function ask(question) {
     if(ticket!==generation)return;
     addTurn('assistant',result.answer);
     showAction(result);
-    for(const source of result.sources){const card=document.createElement('article');const title=document.createElement('strong');title.textContent=source.file;const excerpt=document.createElement('p');excerpt.textContent=source.text;card.append(title,excerpt);$('conversation').appendChild(card);}
+    for (const source of result.sources) {
+      const card = document.createElement('article');
+      const title = document.createElement(source.url ? 'a' : 'strong');
+      title.textContent = source.id ? `[${source.id}] ${source.file}` : source.file;
+      if (source.url) {
+        title.href = source.url;
+        title.target = '_blank';
+        title.rel = 'noopener noreferrer';
+      }
+      const excerpt = document.createElement('p');
+      excerpt.textContent = source.text;
+      card.append(title, excerpt);
+      $('conversation').appendChild(card);
+    }
     $('model').textContent=result.model_missing?'Model unavailable — limited fallback only':result.action&&result.action!=='conversation'?result.model:`${result.provider || 'Local Ollama'} · ${result.model}`;
     if(!result.model_missing)history=[...history,{role:'user',content:question},{role:'assistant',content:result.answer}].slice(-20);
     busy=false;state('Idle',result.model_missing?'The conversation model is unavailable. Check the message below.':'Answer ready.');
