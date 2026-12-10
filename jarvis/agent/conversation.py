@@ -24,7 +24,8 @@ perform those actions. You only generate an answer. Explicit user commands can
 be routed by the application to separate read-only email and website tools;
 your generated text never executes tools. Memory is limited to recent turns.
 Do not repeat these restrictions in ordinary answers unless relevant.
-Use plain language suitable for speaking aloud, generally 1–3 short paragraphs.
+Lead with the answer. Use one short paragraph for routine questions and add
+detail when the user asks for it. Use plain language suitable for speaking aloud.
 '''
 
 
