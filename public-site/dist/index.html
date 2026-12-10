@@ -11,7 +11,7 @@
   <header class="topbar">
     <a class="brand" href="./">J.A.R.V.I.S. <span class="badge" id="connection-state">Browser</span></a>
     <time id="clock" aria-label="Eastern time"><span id="clock-time"></span><span id="clock-date"></span></time>
-    <div class="top-actions"><button type="button" id="local-toggle" class="quiet" aria-pressed="false">Use local PC</button><a class="icon-button" href="#connections" id="settings-link" aria-label="Connections" title="Connections">⚙</a></div>
+    <div class="top-actions"><button type="button" id="greeting-audio" class="quiet" hidden>Hear greeting</button><button type="button" id="local-toggle" class="quiet" aria-pressed="false">Use local PC</button><a class="icon-button" href="#connections" id="settings-link" aria-label="Connections" title="Connections">⚙</a></div>
   </header>
   <main id="console">
     <section id="local-mode" hidden aria-labelledby="local-mode-title">
@@ -85,7 +85,7 @@
       <section class="panel chat" id="conversation" aria-labelledby="chat-title">
         <header class="chat-head"><h2 id="chat-title">Conversation</h2><div class="actions"><button class="quiet" id="clear" type="button">Clear</button><button class="quiet" id="export-conversation" type="button" disabled>Export</button></div></header>
         <div id="messages" class="transcript" role="log" aria-label="Conversation messages">
-          <div class="empty" id="welcome"><strong>JARVIS</strong><p>Load browser AI to ask a question, or connect your local PC for voice and Gmail.</p></div>
+          <div class="empty" id="welcome"><strong>JARVIS</strong><p id="greeting">Hello Mr Seth what can I help you with today</p></div>
         </div>
         <form id="ask-form" class="composer">
           <div class="prompts" aria-label="Suggested questions"><button type="button" data-question="Explain a complex idea in simple terms.">Explain an idea</button><button type="button" data-question="Help me plan a focused day. Ask me about my priorities first.">Plan my day</button></div>

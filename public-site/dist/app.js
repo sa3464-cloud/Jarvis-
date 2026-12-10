@@ -1,4 +1,19 @@
 const $=id=>document.getElementById(id);
+const greetingText=$('greeting').textContent;
+const greetingButton=$('greeting-audio');
+let greeting;
+function speakGreeting(){
+  if(greeting||!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window))return;
+  const utterance=new SpeechSynthesisUtterance(greetingText);
+  utterance.lang='en-GB';
+  utterance.onstart=()=>{greetingButton.hidden=true;};
+  utterance.onerror=()=>{greeting=null;greetingButton.hidden=false;};
+  greeting=utterance;
+  speechSynthesis.speak(utterance);
+}
+greetingButton.onclick=speakGreeting;
+speakGreeting();
+
 let worker,ready=false,busy=false,history=[],output,sequence=0;
 function status(text){$('status').textContent=text;}
 function engineState(label,mode){
@@ -17,7 +32,6 @@ $('load').onclick=async()=>{
   if(!navigator.gpu){status('WebGPU is unavailable. Try a current Chrome or Edge browser on a supported device. The desktop console is another option.');return;}
   $('load').disabled=true;$('progress').hidden=false;engineState('Loading model','loading');status('Checking your GPU and loading the browser engine…');
   try{
-    if(!await navigator.gpu.requestAdapter())throw Error('No compatible GPU adapter is available.');
     worker=new Worker('engine.js',{type:'module'});
     worker.onerror=()=>{resetWorker();status('The browser engine could not start. Check your connection and WebGPU support, then retry.');};
     worker.onmessage=({data})=>{
