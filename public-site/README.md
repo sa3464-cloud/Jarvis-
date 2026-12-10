@@ -9,8 +9,9 @@ Buildless static deployment. `dist/` is the complete public payload. No local
 credentials, profile, inbox, or Python source are included in the deployment.
 
 The entry greeting uses `dist/greeting.mp3`, rendered with Jarvis's configured
-Fish Audio voice. If autoplay is blocked, **Hear greeting** plays the same clip.
-Regenerate the MP3 if the configured Fish Audio voice changes.
+Fish Audio voice. It plays once per tab session, even if the page is refreshed.
+If autoplay is blocked, **Hear greeting** plays the same clip. Regenerate the
+MP3 if the configured Fish Audio voice changes.
 
 The public console offers optional in-browser WebGPU inference using WebLLM and
 Llama 3.2 1B. The explicit Load action downloads model files to the visitor's

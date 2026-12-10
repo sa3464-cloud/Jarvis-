@@ -1,17 +1,21 @@
 const $=id=>document.getElementById(id);
 const greeting=$('entry-greeting');
 const greetingButton=$('greeting-audio');
+const greetingSessionKey='jarvis-greeting-played';
 let greetingRequested=false;
+try{greetingRequested=sessionStorage.getItem(greetingSessionKey)==='yes';}catch{}
 async function playGreeting(){
   if(greetingRequested)return;
   greetingRequested=true;
   try{
     await greeting.play();
-    greetingButton.hidden=true;
   }catch{
     greetingRequested=false;
     greetingButton.hidden=false;
+    return;
   }
+  greetingButton.hidden=true;
+  try{sessionStorage.setItem(greetingSessionKey,'yes');}catch{}
 }
 greetingButton.onclick=playGreeting;
 void playGreeting();
