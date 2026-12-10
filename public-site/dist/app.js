@@ -1,18 +1,20 @@
 const $=id=>document.getElementById(id);
-const greetingText=$('greeting').textContent;
+const greeting=$('entry-greeting');
 const greetingButton=$('greeting-audio');
-let greeting;
-function speakGreeting(){
-  if(greeting||!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window))return;
-  const utterance=new SpeechSynthesisUtterance(greetingText);
-  utterance.lang='en-GB';
-  utterance.onstart=()=>{greetingButton.hidden=true;};
-  utterance.onerror=()=>{greeting=null;greetingButton.hidden=false;};
-  greeting=utterance;
-  speechSynthesis.speak(utterance);
+let greetingRequested=false;
+async function playGreeting(){
+  if(greetingRequested)return;
+  greetingRequested=true;
+  try{
+    await greeting.play();
+    greetingButton.hidden=true;
+  }catch{
+    greetingRequested=false;
+    greetingButton.hidden=false;
+  }
 }
-greetingButton.onclick=speakGreeting;
-speakGreeting();
+greetingButton.onclick=playGreeting;
+void playGreeting();
 
 let worker,ready=false,busy=false,history=[],output,sequence=0;
 function status(text){$('status').textContent=text;}

@@ -8,6 +8,10 @@ Command Center and floating Windows assistant.
 Buildless static deployment. `dist/` is the complete public payload. No local
 credentials, profile, inbox, or Python source are included in the deployment.
 
+The entry greeting uses `dist/greeting.mp3`, rendered with Jarvis's configured
+Fish Audio voice. If autoplay is blocked, **Hear greeting** plays the same clip.
+Regenerate the MP3 if the configured Fish Audio voice changes.
+
 The public console offers optional in-browser WebGPU inference using WebLLM and
 Llama 3.2 1B. The explicit Load action downloads model files to the visitor's
 device. Conversation state stays in page memory and clears on reload. Supported
