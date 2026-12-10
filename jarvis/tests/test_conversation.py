@@ -1,5 +1,6 @@
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 from jarvis.agent import conversation
 
@@ -31,6 +32,39 @@ class ConversationTests(unittest.TestCase):
                     result = conversation.answer('Search my notes')
         groq.assert_not_called()
         self.assertEqual(result['provider'], 'Local Ollama')
+
+    def test_groq_rejection_uses_ollama_with_history(self):
+        self.settings.return_value = {'GROQ_API_KEY': 'test-key'}
+        history = [{'role': 'user', 'content': 'Test context'}]
+        for code in (401, 403):
+            with self.subTest(code=code), patch.object(conversation, 'build_opener') as opener, patch.object(
+                conversation, '_local', return_value={'message': {'content': 'Local reply.'}}
+            ) as local:
+                opener.return_value.open.side_effect = HTTPError(conversation.GROQ_URL, code, '', {}, None)
+                result = conversation.answer('Continue.', history)
+                self.assertEqual(result['provider'], 'Local Ollama')
+                self.assertEqual(result['answer'], 'Local reply.')
+                self.assertEqual(local.call_args.args[1]['messages'][1:2], history)
+
+    def test_groq_status_reports_available_ollama_after_denial(self):
+        self.settings.return_value = {'GROQ_API_KEY': 'test-key', 'OLLAMA_MODEL': 'local-test'}
+        with patch.object(conversation, '_groq', side_effect=conversation.GroqAccessError('Groq denied access.')), patch.object(
+            conversation, '_local', return_value={'models': [{'name': 'local-test'}]}
+        ):
+            status = conversation.status()
+        self.assertTrue(status['available'])
+        self.assertEqual(status['provider'], 'Local Ollama')
+        self.assertIn('Groq denied access', status['message'])
+
+    def test_failed_ollama_fallback_reports_both_errors(self):
+        self.settings.return_value = {'GROQ_API_KEY': 'test-key'}
+        with patch.object(conversation, '_groq', side_effect=conversation.GroqAccessError('Groq denied access.')), patch.object(
+            conversation, '_local', side_effect=RuntimeError('Ollama is unavailable.')
+        ):
+            result = conversation.answer('Continue.')
+        self.assertTrue(result['model_missing'])
+        self.assertIn('Groq denied access', result['answer'])
+        self.assertIn('Ollama is unavailable', result['answer'])
 
     def test_followup_preserves_context(self):
         history = [{'role': 'user', 'content': 'Compare Python and JavaScript.'},

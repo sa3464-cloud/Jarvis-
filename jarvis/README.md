@@ -241,7 +241,7 @@ Add `GROQ_API_KEY` to the gitignored `jarvis/.env` to enable Groq for
 general conversation. The default is `openai/gpt-oss-20b`. Set `GROQ_MODEL`
 to choose another compatible model. [Groq model list](https://console.groq.com/docs/models)
 
-Without a Groq key, JARVIS uses **Ollama / llama3.2:3b** to answer general questions, explain concepts,
+Without a Groq key, or if Groq rejects chat access, JARVIS uses **Ollama / llama3.2:3b** to answer general questions, explain concepts,
 draft text, and discuss recent email summaries. Install Ollama and run
 `ollama pull llama3.2:3b` once; start Ollama before using JARVIS. The model download
 is approximately 2 GB. Set `OLLAMA_MODEL` in `.env` to use a different installed

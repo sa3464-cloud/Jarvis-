@@ -29,6 +29,10 @@ detail when the user asks for it. Use plain language suitable for speaking aloud
 '''
 
 
+class GroqAccessError(RuntimeError):
+    """Groq rejected the credentials or denied access to the resource."""
+
+
 def _local(path, payload=None, timeout=90):
     body = json.dumps(payload).encode() if payload is not None else None
     request = Request(LOCAL_URL + path, data=body, headers={'Content-Type': 'application/json'})
@@ -60,26 +64,22 @@ def _groq(path, key, payload=None, timeout=30):
             raise RuntimeError('Groq response exceeded its size limit.')
         return json.loads(body)
     except HTTPError as error:
-        if error.code in (401, 403):
-            raise RuntimeError('Groq rejected access. Check the API key and model permissions.') from None
-        raise RuntimeError(f'Groq returned HTTP {error.code}.') from None
+        code = error.code
+        error.close()
+        if code == 401:
+            raise GroqAccessError('Groq rejected the API key (HTTP 401). Check GROQ_API_KEY.') from None
+        if code == 403:
+            raise GroqAccessError(
+                'Groq access was denied (HTTP 403). Check network access and Groq project permissions.'
+            ) from None
+        raise RuntimeError(f'Groq returned HTTP {code}.') from None
     except (URLError, TimeoutError, OSError):
         raise RuntimeError('Groq is unreachable. Check your internet connection and try again.') from None
     except ValueError:
         raise RuntimeError('Groq returned an invalid response.') from None
 
 
-def status():
-    config = voice.settings()
-    key = config.get('GROQ_API_KEY', '').strip()
-    if key:
-        model = config.get('GROQ_MODEL') or GROQ_MODEL
-        try:
-            _groq('/models/' + quote(model, safe='/'), key, timeout=4)
-            return {'available': True, 'name': model, 'provider': 'Groq',
-                    'message': f'Groq model ready: {model}'}
-        except RuntimeError as error:
-            return {'available': False, 'name': model, 'provider': 'Groq', 'message': str(error)}
+def _ollama_status(config):
     model = config.get('OLLAMA_MODEL', 'llama3.2:3b')
     try:
         models = _local('/api/tags', timeout=4).get('models', [])
@@ -88,6 +88,26 @@ def status():
                 'message': f'Local model ready: {model}' if ready else f'Model missing: run ollama pull {model}'}
     except RuntimeError as error:
         return {'available': False, 'name': model, 'provider': 'Local Ollama', 'message': str(error)}
+
+
+def status():
+    config = voice.settings()
+    key = config.get('GROQ_API_KEY', '').strip()
+    if not key:
+        return _ollama_status(config)
+    model = config.get('GROQ_MODEL') or GROQ_MODEL
+    try:
+        _groq('/models/' + quote(model, safe='/'), key, timeout=4)
+        return {'available': True, 'name': model, 'provider': 'Groq',
+                'message': f'Groq model ready: {model}'}
+    except RuntimeError as error:
+        message = str(error)
+        if isinstance(error, GroqAccessError):
+            local = _ollama_status(config)
+            if local['available']:
+                return {**local, 'message': f'{local["message"]}. {message}'}
+            message += ' ' + local['message']
+        return {'available': False, 'name': model, 'provider': 'Groq', 'message': message}
 
 
 def validated_history(history):
@@ -151,6 +171,13 @@ def answer(question, history=None, *, plain=False, local_only=False, instruction
         return {'answer': text.strip()[:6000], 'spoken': text.strip()[:voice.MAX_TEXT],
                 'model_missing': False, 'model': model, 'provider': provider,
                 'sources': [{'file': item['file'], 'text': item['text'][:1000]} for item in sources]}
+    except GroqAccessError as error:
+        fallback = answer(question, history, plain=plain, local_only=True, instructions=instructions,
+                          context=context, local_timeout=local_timeout)
+        if fallback['model_missing']:
+            fallback['answer'] = f'{error} {fallback["answer"]}'
+            fallback['spoken'] = fallback['answer'][:voice.MAX_TEXT]
+        return fallback
     except RuntimeError as error:
         # Honest, explicitly labelled fallback; never pose keyword matching as an LLM.
         smalltalk = re.fullmatch(r'(hi|hello|hey|can you hear me)[.!?\s]*', question.strip(), re.I)
