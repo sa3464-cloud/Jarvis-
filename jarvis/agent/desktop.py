@@ -542,7 +542,17 @@ class Desktop:
         question = question.strip()
         if not question:
             return
-        self.speech_confirmation = None
+        proposal, self.speech_confirmation = self.speech_confirmation, None
+        if proposal and time.monotonic() < proposal[1]:
+            words = ' '.join(re.findall(r'[^\W_]+', question.casefold()))
+            if re.fullmatch(r'yes(?: please)?|(?:just )?open it(?: to[o]?)?', words):
+                question = proposal[0]
+            elif words in ('no', 'cancel'):
+                self.entry.delete(0, 'end')
+                self.display('App suggestion cancelled.')
+                if self.voice_enabled.get() and not self.hidden:
+                    self.start_listening()
+                return
         try:
             action, _ = tools.intent(question)
         except ValueError as error:
@@ -605,15 +615,6 @@ class Desktop:
             self.display('That recording was too long. Try a shorter question.')
         else:
             self.active_until = time.monotonic() + FOLLOW_UP_SECONDS
-            proposal, self.speech_confirmation = self.speech_confirmation, None
-            if proposal and time.monotonic() < proposal[1]:
-                if words in ('yes', 'yes please'):
-                    self.submit(proposal[0])
-                    return
-                if words in ('no', 'cancel'):
-                    self.display('Cancelled. Listening again.')
-                    self.start_listening()
-                    return
             self.submit(text, from_voice=True)
             return
         self.start_listening()

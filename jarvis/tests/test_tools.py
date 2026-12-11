@@ -25,6 +25,24 @@ class CommandTests(unittest.TestCase):
             tools.execute('OP a apple music')
             self.assertEqual(model.call_count, 2)
 
+    def test_app_command_fragment_requests_confirmation_on_either_input(self):
+        for voice_input in (False, True):
+            with self.subTest(voice_input=voice_input), patch.object(tools.local_actions, 'run') as launch:
+                result = tools.execute('To open the apple music', voice_input=voice_input)
+                self.assertEqual(result['confirmation'], 'Open Apple Music')
+                launch.assert_not_called()
+
+    def test_vague_followup_asks_for_app_and_how_to_stays_conversational(self):
+        with patch.object(tools.local_actions, 'run') as launch, patch.object(
+            tools.conversation, 'answer', return_value={'answer': 'Instructions'}
+        ) as model:
+            self.assertEqual(tools.execute('Just open it to')['answer'], 'Which app should I open?')
+            model.assert_not_called()
+            reply = tools.execute('How do I open Apple Music?')
+            self.assertEqual(reply['action'], 'conversation')
+            model.assert_called_once()
+            launch.assert_not_called()
+
     def test_server_port_cannot_be_shared(self):
         with LocalServer(('127.0.0.1', 0), Handler) as server:
             with self.assertRaises(OSError):

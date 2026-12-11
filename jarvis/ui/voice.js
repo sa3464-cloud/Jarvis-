@@ -99,7 +99,19 @@ function showAction(result) {
 }
 async function ask(question, fromVoice=false) {
   if(!question.trim())throw Error('Type or say a question first.');
+  const proposal=speechConfirmation;
   speechConfirmation=undefined;
+  if(!fromVoice)stop();
+  if(proposal&&performance.now()<proposal.expires){
+    const words=question.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+    if(/^(?:yes(?: please)?|(?:just )?open it(?: to[o]?)?)$/.test(words)){
+      question=proposal.command;
+    }else if(words==='no'||words==='cancel'){
+      if(enabled)await record('Cancelled. Listening again.');
+      else state('Idle','App suggestion cancelled.');
+      return;
+    }
+  }
   deaf();busy=true;const ticket=++generation;$('ask').disabled=true;
   state('Thinking','JARVIS is thinking locally…');addTurn('user',question);
   try{
@@ -236,18 +248,6 @@ async function hear(transcript) {
   }
   $('caption').textContent=`Heard (${transcriptProvider}): ${transcript}`;
   activeUntil=performance.now()+FOLLOW_UP_MS;
-  const proposal=speechConfirmation;
-  speechConfirmation=undefined;
-  if(proposal&&performance.now()<proposal.expires){
-    if(words==='yes'||words==='yes please'){
-      await ask(proposal.command);
-      return;
-    }
-    if(words==='no'||words==='cancel'){
-      await record('Cancelled. Listening again.');
-      return;
-    }
-  }
   await ask(transcript,true);
 }
 async function speechWav(chunks, startFrame, endFrame, inputRate) {
@@ -517,7 +517,6 @@ $('ask').onclick=()=>{
     if(!enabled)state('Idle','Type or say a question first.');
     return;
   }
-  stop();
   ask(question).catch(error=>state('Error',error.message));
 };
 $('text').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();$('ask').click();}});

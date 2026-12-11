@@ -177,18 +177,21 @@ def run_action(action, args):
             'action': action, 'sources': [], 'local_action': True}
 
 
-def speech_correction(question):
+def app_open_correction(question, voice_input):
     if not isinstance(question, str) or len(question) > 200:
         return None
     words = ' '.join(re.findall(r'[^\W_]+', question.casefold()))
-    match = re.fullmatch(
-        r'(?:(?:hey )?jarvis )?(?:(?:all been|al been|oh pen|o pen|op)(?: (?:a|an|the))?|open (?:a|an)) (.+)',
-        words,
-    )
+    opener = r'to open(?: (?:a|an|the))?'
+    if voice_input:
+        opener += r'|(?:all been|al been|oh pen|o pen|op)(?: (?:a|an|the))?|open (?:a|an)'
+    match = re.fullmatch(rf'(?:(?:hey )?jarvis )?(?:{opener}) (.+)', words)
     if match and match[1] in VOICE_APPS:
         command = f'Open {match[1].title()}'
         spoken = f'Did you mean {command}? Say yes or no.'
-        return {'answer': f'I heard “{question}”. {spoken}', 'spoken': spoken,
+        answer = f'Did you mean {command}? Say or type yes or no.'
+        if voice_input:
+            answer = f'I heard “{question}”. {answer}'
+        return {'answer': answer, 'spoken': spoken,
                 'model_missing': False, 'model': 'Speech correction', 'action': 'speech_correction',
                 'local_action': True, 'sources': [], 'confirmation': command}
 
@@ -196,13 +199,17 @@ def speech_correction(question):
 def execute(question, history=None, *, agent=None, voice_input=False):
     if agent is not None:
         return agents.run(agent, question, history)
-    if voice_input and (correction := speech_correction(question)):
+    if correction := app_open_correction(question, voice_input):
         return correction
     if isinstance(question, str) and question.startswith('/'):
         command, _, prompt = question[1:].partition(' ')
         if command in agents.ON_DEMAND:
             return agents.run(command, prompt, history)
     history = conversation.validated_history(history or [])
+    if isinstance(question, str) and re.fullmatch(r'(?:just )?open it(?: to[o]?)?[.!?]*', question.strip(), re.I):
+        text = 'Which app should I open?'
+        return {'answer': text, 'spoken': text, 'model_missing': False, 'model': 'App launcher',
+                'action': 'app_clarification', 'local_action': True, 'sources': []}
     action, target = intent(question)
     if action == 'conversation' and history and history[-1].get('role') == 'assistant' and history[-1].get('content') == PRIORITIES_QUESTION:
         action = 'plan_day'

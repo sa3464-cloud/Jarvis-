@@ -42,20 +42,21 @@ class DesktopAudioTest(unittest.TestCase):
     def test_app_correction_needs_a_current_affirmative_response(self):
         for utterance, time_left, expected in (
             ('Yes.', 5, 'Open Calculator'), ('No.', 5, None), ('Yes.', -5, 'Yes.'),
-            ('Open Notepad', 5, 'Open Notepad'),
+            ('Open Notepad', 5, 'Open Notepad'), ('Just open it to.', 5, 'Open Calculator'),
         ):
             with self.subTest(utterance=utterance, time_left=time_left):
                 desktop = Mock()
+                desktop.status = 'idle'
+                desktop.job = 0
                 desktop.hidden = False
                 desktop.speech_confirmation = ('Open Calculator', time.monotonic() + time_left)
-                Desktop.hear(desktop, utterance)
+                Desktop.submit(desktop, utterance)
                 self.assertIsNone(desktop.speech_confirmation)
-                if expected == 'Open Calculator':
-                    desktop.submit.assert_called_once_with(expected)
-                elif expected:
-                    desktop.submit.assert_called_once_with(expected, from_voice=True)
+                if expected:
+                    self.assertEqual(desktop.question, expected)
+                    desktop.run.assert_called_once()
                 else:
-                    desktop.submit.assert_not_called()
+                    desktop.run.assert_not_called()
 
     def test_voice_stop_command_does_not_start_a_chat_turn(self):
         desktop = Mock()
