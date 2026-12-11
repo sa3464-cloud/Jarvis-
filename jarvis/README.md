@@ -319,7 +319,9 @@ PC to use these commands. Type `/actions` for the command list.
 | Use Home Assistant | `/home status light.desk`, `/home on light.desk`, or `/home off light.desk` |
 
 “Bring me to”, “Take me to”, and “Switch to” use the app name from the Windows
-Start menu. Use `/app NAME` when a name could also be a website. [Windows app identifiers](https://learn.microsoft.com/windows/configuration/store/find-aumid)
+Start menu. Jarvis restores an existing window or waits briefly for a new one,
+then asks Windows to bring it forward. Use `/app NAME` when a name could also
+be a website. [Windows app identifiers](https://learn.microsoft.com/windows/configuration/store/find-aumid)
 
 Set `JARVIS_FILE_ROOT` in `jarvis/.env` to an existing folder. File commands
 use paths relative to that folder. To register scripts, set `JARVIS_SCRIPTS`

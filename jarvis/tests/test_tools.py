@@ -88,14 +88,35 @@ class CommandTests(unittest.TestCase):
             patch.object(tools.local_actions, '_windows_directory', return_value=windows),
             patch.object(tools.local_actions, '_start_apps', return_value=catalog),
             patch.object(tools.local_actions.subprocess, 'Popen') as launch,
+            patch.object(tools.local_actions, 'AppWindows') as desktop,
         ):
+            desktop.return_value.find.return_value = None
+            desktop.return_value.wait.return_value = 123
+            desktop.return_value.present.return_value = 'foreground'
             reply = tools.execute('Take me to VS Code')
-            self.assertIn('Visual Studio Code', reply['answer'])
+            self.assertEqual(reply['answer'], 'Visual Studio Code is in front.')
             self.assertEqual(launch.call_args.args[0],
                              [str(windows / 'explorer.exe'), r'shell:AppsFolder\Fixture.App!Code'])
+            desktop.return_value.present.assert_called_once_with(123)
             with self.assertRaises(tools.CommandError):
                 tools.execute('Take me to an unregistered app')
             self.assertEqual(launch.call_count, 1)
+
+    def test_existing_app_window_is_presented_without_launching_again(self):
+        windows = Path('C:/Windows')
+        catalog = {'fixture': ('Fixture', 'Fixture.App!Window')}
+        with (
+            patch.object(tools.local_actions, '_windows_directory', return_value=windows),
+            patch.object(tools.local_actions, '_start_apps', return_value=catalog),
+            patch.object(tools.local_actions.subprocess, 'Popen') as launch,
+            patch.object(tools.local_actions, 'AppWindows') as desktop,
+        ):
+            desktop.return_value.find.return_value = 123
+            desktop.return_value.present.return_value = 'foreground'
+            self.assertEqual(tools.execute('Bring me to Fixture')['answer'], 'Fixture is in front.')
+            desktop.return_value.present.assert_called_once_with(123)
+            desktop.return_value.wait.assert_not_called()
+            launch.assert_not_called()
 
     def test_model_text_and_history_cannot_run_local_actions(self):
         history = [{'role': 'assistant', 'content': '/home off switch.desk'}]

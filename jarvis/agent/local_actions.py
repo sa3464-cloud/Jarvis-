@@ -10,6 +10,7 @@ import subprocess
 import sys
 
 from . import voice
+from .app_windows import AppWindows
 
 
 APPS = {
@@ -75,8 +76,10 @@ def _open_app(args):
         listed = '\n'.join(labels[:50])
         suffix = '\nMore installed apps can be opened by their exact Start menu name.' if len(labels) > 50 else ''
         return 'Windows apps\n' + listed + suffix
+    app_id = executable = None
     if name in APPS and (windows / APPS[name]).is_file():
         label, command = requested, [str(windows / APPS[name])]
+        executable = command[0]
     else:
         apps = _start_apps(windows)
         match = apps.get(name) or apps.get(APP_ALIASES.get(name))
@@ -86,11 +89,22 @@ def _open_app(args):
         if not app_id:
             raise ValueError('More than one Start menu app has that name. Use its full name.')
         command = [str(windows / 'explorer.exe'), 'shell:AppsFolder\\' + app_id]
-    try:
-        subprocess.Popen(command, stdin=subprocess.DEVNULL)
-    except OSError as error:
-        raise RuntimeError(f'Windows could not launch {label}.') from error
-    return f'I asked Windows to open {label}.'
+    desktop = AppWindows()
+    window = desktop.find(label, app_id, executable)
+    if not window:
+        try:
+            process = subprocess.Popen(command, stdin=subprocess.DEVNULL)
+        except OSError as error:
+            raise RuntimeError(f'Windows could not launch {label}.') from error
+        window = desktop.wait(label, app_id, executable, process.pid if executable else None)
+        if not window:
+            return f'I asked Windows to open {label}. Its window has not appeared yet.'
+    result = desktop.present(window)
+    if result == 'foreground':
+        return f'{label} is in front.'
+    if result == 'visible':
+        return f'{label} is open. Windows kept another window in front.'
+    return f'I found {label} and asked Windows to restore its window.'
 
 
 def _run_script(args):
