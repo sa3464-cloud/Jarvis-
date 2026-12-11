@@ -323,5 +323,5 @@ body[data-mode=embedded] #embed-disconnect { display: inline-block; }
   .reactor *, .reactor *::after { animation: none !important; transition: none !important; }
 }
 .dictation-controls { margin-top: .45rem; }
-#dictation { min-height: 44px; }
+#dictation, #composer-mic { min-width: 44px; min-height: 44px; }
 #dictation-status { color: var(--muted); font-size: .8rem; }

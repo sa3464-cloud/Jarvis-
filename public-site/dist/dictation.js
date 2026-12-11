@@ -1,4 +1,5 @@
 const dictationButton = document.getElementById('dictation');
+const composerMic = document.getElementById('composer-mic');
 const dictationStatus = document.getElementById('dictation-status');
 const dictationInput = document.getElementById('question');
 const SpeechRecognizer = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -8,19 +9,25 @@ let activeRecognition;
 function resetDictation(message) {
   activeRecognition = null;
   dictationButton.disabled = false;
-  dictationButton.textContent = 'Dictate';
+  dictationButton.textContent = '🎙 Microphone';
   dictationButton.setAttribute('aria-pressed', 'false');
+  composerMic.disabled = false;
+  composerMic.setAttribute('aria-pressed', 'false');
   dictationStatus.textContent = message;
 }
 
 if (!window.isSecureContext || !SpeechRecognizer) {
-  dictationButton.hidden = true;
-  dictationStatus.textContent = keyboardHint;
+  dictationStatus.textContent = 'Tap Microphone to open your keyboard, then tap its microphone to speak.';
+  dictationButton.addEventListener('click', () => {
+    dictationInput.focus();
+    dictationInput.scrollIntoView({block: 'center'});
+  });
 } else {
   dictationButton.addEventListener('click', () => {
     if (activeRecognition) {
       activeRecognition.stop();
       dictationButton.disabled = true;
+      composerMic.disabled = true;
       return;
     }
 
@@ -29,6 +36,7 @@ if (!window.isSecureContext || !SpeechRecognizer) {
     recognition.lang = document.documentElement.lang || navigator.language;
     dictationButton.textContent = 'Stop dictation';
     dictationButton.setAttribute('aria-pressed', 'true');
+    composerMic.setAttribute('aria-pressed', 'true');
     dictationStatus.textContent = 'Starting microphone…';
     recognition.onstart = () => {
       dictationStatus.textContent = 'Listening…';
@@ -58,3 +66,4 @@ if (!window.isSecureContext || !SpeechRecognizer) {
   });
   window.addEventListener('pagehide', () => activeRecognition?.abort());
 }
+composerMic.addEventListener('click', () => dictationButton.click());

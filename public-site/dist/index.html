@@ -78,6 +78,7 @@
         </div>
         <div class="core-controls">
           <button class="quiet" id="camera-shortcut" type="button"><span class="camera-symbol" aria-hidden="true"></span> Camera</button>
+          <button class="quiet" id="dictation" type="button" aria-pressed="false" aria-describedby="dictation-status">🎙 Microphone</button>
           <button id="load" type="button">Load browser AI</button>
           <button class="quiet" id="keyboard-shortcut" type="button">⌨ <span>Type</span></button>
 
@@ -97,7 +98,7 @@
             <button id="send" type="submit" disabled>Send</button>
           </div>
           <div class="actions dictation-controls">
-            <button class="quiet" type="button" id="dictation" aria-pressed="false">Dictate</button>
+            <button class="quiet" type="button" id="composer-mic" aria-label="Microphone" aria-pressed="false" aria-describedby="dictation-status">🎙</button>
             <span id="dictation-status" role="status">Uses your browser?s speech service.</span>
           </div>
         </form>
@@ -109,7 +110,7 @@
     </div>
   </main>
   <script defer src="dashboard.js"></script>
-  <script defer src="dictation.js"></script>
+  <script defer src="dictation.js?v=2"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>
