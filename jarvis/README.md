@@ -303,7 +303,8 @@ input and microphone transcripts. In the hosted console, connect to the local
 PC to use these commands. Type `/actions` for the command list.
 
 Jarvis asks for confirmation when speech sounds like a misheard **Open app**
-command or when you say or type a fragment such as “to open the Apple Music.”
+command or when you say or type a fragment such as “to open the Apple Music”
+or “Opm Chrome.”
 Say or type **yes** to open the suggested app or **no** to cancel. A different
 request clears the suggestion, and suggestions expire after the follow-up
 window. This applies to known app names such as Calculator and Apple Music.

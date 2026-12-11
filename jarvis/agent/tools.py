@@ -181,7 +181,7 @@ def app_open_correction(question, voice_input):
     if not isinstance(question, str) or len(question) > 200:
         return None
     words = ' '.join(re.findall(r'[^\W_]+', question.casefold()))
-    opener = r'to open(?: (?:a|an|the))?'
+    opener = r'(?:to open|opm)(?: (?:a|an|the))?'
     if voice_input:
         opener += r'|(?:all been|al been|oh pen|o pen|op)(?: (?:a|an|the))?|open (?:a|an)'
     match = re.fullmatch(rf'(?:(?:hey )?jarvis )?(?:{opener}) (.+)', words)

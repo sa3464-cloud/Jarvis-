@@ -32,6 +32,20 @@ class CommandTests(unittest.TestCase):
                 self.assertEqual(result['confirmation'], 'Open Apple Music')
                 launch.assert_not_called()
 
+    def test_opm_before_a_known_app_is_a_confirmable_command(self):
+        with patch.object(tools.local_actions, 'run') as launch, patch.object(
+            tools.conversation, 'answer', return_value={'answer': 'Ordinary chat'}
+        ) as model:
+            for voice_input in (False, True):
+                for phrase, expected in (('Opm calculator', 'Open Calculator'), ('Opm chrome.', 'Open Chrome')):
+                    with self.subTest(phrase=phrase, voice_input=voice_input):
+                        self.assertEqual(tools.execute(phrase, voice_input=voice_input)['confirmation'], expected)
+            model.assert_not_called()
+            self.assertEqual(tools.execute('What is an OPM calculator?', voice_input=True)['action'],
+                             'conversation')
+            model.assert_called_once()
+            launch.assert_not_called()
+
     def test_vague_followup_asks_for_app_and_how_to_stays_conversational(self):
         with patch.object(tools.local_actions, 'run') as launch, patch.object(
             tools.conversation, 'answer', return_value={'answer': 'Instructions'}
