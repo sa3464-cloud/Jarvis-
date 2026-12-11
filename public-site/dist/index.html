@@ -31,7 +31,7 @@
         <section class="panel tile">
           <h2><span class="section-icon" aria-hidden="true">◇</span> System status</h2>
           <div class="tile-body">
-            <dl class="specs"><div><dt>AI model</dt><dd id="model-status">On demand</dd></div><div><dt>Gmail</dt><dd>Via local PC</dd></div></dl>
+            <dl class="specs"><div><dt>AI model</dt><dd id="model-status">On demand</dd></div><div><dt>Voice and Gmail</dt><dd>Via local PC</dd></div></dl>
             <progress id="progress" value="0" max="1" aria-label="Model download" hidden></progress>
             <p class="fine-print">Browser AI loads on this device. The initial download can exceed 1 GB.</p>
           </div>
@@ -78,7 +78,6 @@
         </div>
         <div class="core-controls">
           <button class="quiet" id="camera-shortcut" type="button"><span class="camera-symbol" aria-hidden="true"></span> Camera</button>
-          <button class="quiet" id="dictation" type="button" aria-pressed="false" aria-describedby="dictation-status">🎙 Microphone</button>
           <button id="load" type="button">Load browser AI</button>
           <button class="quiet" id="keyboard-shortcut" type="button">⌨ <span>Type</span></button>
 
@@ -97,10 +96,6 @@
             <button class="quiet" type="button" id="stop" hidden>Stop</button>
             <button id="send" type="submit" disabled>Send</button>
           </div>
-          <div class="actions dictation-controls">
-            <button class="quiet" type="button" id="composer-mic" aria-label="Microphone" aria-pressed="false" aria-describedby="dictation-status">🎙</button>
-            <span id="dictation-status" role="status">Uses your browser?s speech service.</span>
-          </div>
         </form>
       </section>
       <section class="panel dock" id="connections" aria-labelledby="connection-title">
@@ -110,7 +105,6 @@
     </div>
   </main>
   <script defer src="dashboard.js"></script>
-  <script defer src="dictation.js?v=2"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>

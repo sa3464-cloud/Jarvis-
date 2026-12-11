@@ -19,13 +19,6 @@ device. Conversation state stays in page memory and clears on reload. Supported
 WebGPU hardware, network access to the engine/model hosts, and adequate device
 memory/storage are required. Model inference has no cloud API key.
 
-On your phone, open the GitHub Pages console and tap **Microphone** under the
-JARVIS core or the microphone icon in Conversation.
-Allow microphone access, speak, and review the text before tapping **Send**.
-If browser speech recognition is unavailable, tap the message field and use
-your phone keyboard's microphone. Your browser may send audio to its speech
-service for transcription.
-
 **Use local PC** opens an embedded loopback console once JARVIS is running. The
 user generates a one-time code in the standalone local console and enters it
 inside the local frame. Voice, chat, and Gmail requests go directly to the PC

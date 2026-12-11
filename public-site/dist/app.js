@@ -152,7 +152,6 @@ window.addEventListener('message',event=>{
 });
 function connectOnEntry(){
   try{if(sessionStorage.getItem('jarvis-browser-mode')==='true')return;}catch{}
-  if(navigator.userAgentData?.mobile || matchMedia('(pointer: coarse)').matches)return;
   void openLocal(true);
 }
 window.addEventListener('pageshow',event=>{if(event.persisted)connectOnEntry();});
