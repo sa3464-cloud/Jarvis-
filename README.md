@@ -7,7 +7,7 @@ for voice, text conversation, and Gmail in one interface. See
 On Windows, open [JARVIS.pyw](JARVIS.pyw) to launch the floating desktop core.
 Use **Ctrl+Alt+J** to show or hide it.
 
-Public console: **https://seth-jarvis-command-center.sa3464.chatgpt.site**
+Public console: **https://sa3464-cloud.github.io/Jarvis-/**
 
 The public console runs optional AI in the visitor's browser using WebGPU.
 Select **Use local PC** to pair and open the private local console on the same

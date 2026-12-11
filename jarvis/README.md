@@ -143,7 +143,7 @@ sign-in.
 
 ## Local Command Center
 
-Open the [hosted Command Center](https://seth-jarvis-command-center.sa3464.chatgpt.site)
+Open the [hosted Command Center](https://sa3464-cloud.github.io/Jarvis-/)
 in Chrome on your Windows PC. It checks for the JARVIS connector as the page loads.
 Allow loopback access if Chrome asks, then choose **Start microphone** on the
 same page. Chrome may also ask to allow the microphone the first time.

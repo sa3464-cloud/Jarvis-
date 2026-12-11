@@ -12,7 +12,7 @@ from . import data, voice, conversation, tools
 
 UI = data.ROOT / 'ui'
 DASHBOARD_ASSETS = data.ROOT.parent / 'public-site' / 'dist'
-PUBLIC_ORIGIN = 'https://seth-jarvis-command-center.sa3464.chatgpt.site'
+PUBLIC_ORIGIN = 'https://sa3464-cloud.github.io'
 GMAIL_ACTIONS = {'gmail/connect', 'gmail/search', 'gmail/send', 'gmail/disconnect'}
 EMBED_ACTIONS = {'chat', 'listen', 'listen/local', 'listen/wake', 'speak', 'speak/local',
                  'inbox', 'disconnect'} | GMAIL_ACTIONS

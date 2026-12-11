@@ -1,6 +1,6 @@
 # Public JARVIS console
 
-Live URL: https://seth-jarvis-command-center.sa3464.chatgpt.site
+GitHub Pages URL: https://sa3464-cloud.github.io/Jarvis-/
 
 The public console includes the animated AI Core HUD and links to the local
 Command Center and floating Windows assistant.
@@ -19,13 +19,20 @@ device. Conversation state stays in page memory and clears on reload. Supported
 WebGPU hardware, network access to the engine/model hosts, and adequate device
 memory/storage are required. Model inference has no cloud API key.
 
+On your phone, open the HTTPS console and tap **Dictate** in Conversation.
+Allow microphone access, speak, and review the text before tapping **Send**.
+If browser speech recognition is unavailable, tap the message field and use
+your phone keyboard's microphone. Your browser may send audio to its speech
+service for transcription.
+
 **Use local PC** opens an embedded loopback console once JARVIS is running. The
 user generates a one-time code in the standalone local console and enters it
 inside the local frame. Voice, chat, and Gmail requests go directly to the PC
-from that frame, which the public page cannot read. No local credentials are
-uploaded to Sites. Open the published URL directly in Chrome and allow browser
+from that frame, which the public page cannot read. Open the published URL
+directly in Chrome on the Windows PC and allow browser
 loopback access if prompted.
 
-Hosting identity is in `.openai/hosting.json`. Publish using the Sites workflow
-helper and a temporary sanitized checkout; do not initialize a nested Git repo
-here or include the parent repository's private runtime files.
+GitHub Actions publishes only `public-site/dist`. In the repository's
+**Settings → Pages**, set **Source** to **GitHub Actions**. Changes to the
+public files on `main` trigger a deploy, and the workflow also supports a
+manual run from the **Actions** tab.

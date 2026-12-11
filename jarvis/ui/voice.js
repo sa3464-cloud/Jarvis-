@@ -5,7 +5,7 @@ const PLAYBACK_COOLDOWN_MS = 350;
 const MAX_TURN_MS = 30000;
 const $ = id => document.getElementById(id);
 const embedded = document.body.dataset.mode === 'embedded';
-const hostedOrigin = 'https://seth-jarvis-command-center.sa3464.chatgpt.site';
+const hostedOrigin = 'https://sa3464-cloud.github.io';
 let csrf, enabled = false, stream, context, captureNode, speech, speechURL;
 let finishCapture, retryMicrophone;
 let transcriptProvider = 'Windows';
