@@ -14,7 +14,7 @@ UI = data.ROOT / 'ui'
 DASHBOARD_ASSETS = data.ROOT.parent / 'public-site' / 'dist'
 PUBLIC_ORIGIN = 'https://sa3464-cloud.github.io'
 GMAIL_ACTIONS = {'gmail/connect', 'gmail/search', 'gmail/send', 'gmail/disconnect'}
-EMBED_ACTIONS = {'chat', 'listen', 'listen/local', 'listen/wake', 'speak', 'speak/local',
+EMBED_ACTIONS = {'chat', 'listen', 'listen/dictate', 'listen/local', 'listen/wake', 'speak', 'speak/local',
                  'inbox', 'disconnect'} | GMAIL_ACTIONS
 
 
@@ -327,9 +327,10 @@ class Handler(BaseHTTPRequestHandler):
                     self.server.gmail.disconnect(token)
                     return self.reply(200, {'disconnected': True})
                 path = '/api/' + action
-            if path == '/api/listen':
+            if path in ('/api/listen', '/api/listen/dictate'):
                 try:
-                    transcript = voice.listen(body, self.headers.get('Content-Type', ''), approved=approved, details=True)
+                    transcript = voice.listen(body, self.headers.get('Content-Type', ''), approved=approved, details=True,
+                                              deepgram_only=path.endswith('/dictate'))
                 except voice.ElevenLabsQuotaError as error:
                     return self.reply(402, {'error': str(error)})
                 return self.reply(200, transcript)

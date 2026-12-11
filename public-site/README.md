@@ -26,6 +26,10 @@ from that frame, which the public page cannot read. Open the published URL
 directly in Chrome on the Windows PC and allow browser
 loopback access if prompted.
 
+**Microphone** and **Dictate** on the hosted page open the Windows pairing
+flow. Once connected, **Dictate** beside the local message box transcribes
+through Deepgram and inserts text for review before sending.
+
 GitHub Actions publishes only `public-site/dist`. In the repository's
 **Settings → Pages**, set **Source** to **GitHub Actions**. Changes to the
 public files on `main` trigger a deploy, and the workflow also supports a

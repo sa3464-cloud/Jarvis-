@@ -164,6 +164,8 @@ function stop() {
   if(speech) {speech.pause();speech.src='';speech=null;}
   if(speechURL) URL.revokeObjectURL(speechURL);speechURL=null;
   $('ask').disabled=false;
+  $('dictate').textContent='🎙 Dictate';
+  delete $('dictate').dataset.capturing;
   $('mic').textContent='Start microphone';$('caption').textContent='Microphone off';state('Idle','Stopped.');
 }
 async function resumeListening(message) {
@@ -320,7 +322,7 @@ function reconnectMicrophone(ticket, message) {
     catch(error){reconnectMicrophone(retryTicket,error.message);}
   },2000);
 }
-async function record(message = 'Speak naturally. JARVIS answers after you pause.', duringPlayback=false) {
+async function record(message = 'Speak naturally. JARVIS answers after you pause.', duringPlayback=false, dictating=false) {
   approved(); if(busy&&!duringPlayback)return;
   if(!navigator.mediaDevices?.getUserMedia||!window.AudioWorkletNode) throw Error('This browser cannot record audio. Try a current Chrome, Edge, Firefox, or Safari.');
   const captureTicket=generation;
@@ -338,6 +340,7 @@ async function record(message = 'Speak naturally. JARVIS answers after you pause
   for(const track of captured.getAudioTracks()){
     track.onended=()=>{
       if(captureTicket!==generation)return;
+      if(dictating){stop();state('Error','Microphone disconnected. Start dictation again.');return;}
       if(speech&&!speech.ended){
         deaf();
         return;
@@ -372,7 +375,7 @@ async function record(message = 'Speak naturally. JARVIS answers after you pause
       state('Listening','No speech detected yet. The microphone is still listening.');
       return;
     }
-    if(speechStart===null&&wakeWord&&performance.now()>=activeUntil)needsWake=true;
+    if(!dictating&&speechStart===null&&wakeWord&&performance.now()>=activeUntil)needsWake=true;
     const ticket=++generation;
     if(speech){
       speech.pause();speech=null;
@@ -386,6 +389,17 @@ async function record(message = 'Speak naturally. JARVIS answers after you pause
       const end=Math.min(start+maxFrames,manual?capturedFrames:lastVoiceFrame+framesFor(TAIL_MS),capturedFrames);
       const audio=await speechWav(chunks,start-firstFrame,end-firstFrame,sampleRate);
       if(ticket!==generation)return;
+      if(dictating){
+        const response=await api('/api/listen/dictate',audio,'audio/wav');
+        const {text}=await response.json();
+        if(ticket!==generation)return;
+        const input=$('text');
+        input.value=[input.value.trimEnd(),text.trim()].filter(Boolean).join(' ').slice(0,input.maxLength);
+        stop();
+        state('Idle',text?'Review the transcript before sending.':'Deepgram did not detect clear speech.');
+        if(text)input.focus();
+        return;
+      }
       if(needsWake){
         const response=await api('/api/listen/wake',audio,'audio/wav');
         const {detected}=await response.json();
@@ -445,7 +459,7 @@ async function record(message = 'Speak naturally. JARVIS answers after you pause
     const db=value=>Math.round(20*Math.log10(Math.max(.00001,value)));
     $('microphone-diagnostics').textContent=`Input ${db(level)} dBFS · Noise ${db(noiseFloor)} dBFS · ${transcriptProvider}`;
     const playing=Boolean(speech&&!speech.paused&&!speech.ended);
-    const standby=wakeWord&&!playing&&performance.now()>=activeUntil;
+    const standby=!dictating&&wakeWord&&!playing&&performance.now()>=activeUntil;
     if(standby&&speechStart===null&&$('state').textContent==='Listening')state('Standby','Say “Jarvis” to start a conversation.');
     const sensitivity=Number($('microphone-sensitivity').value)/100;
     const threshold=Math.max(playing ? .012 : .0018,noiseFloor*(3.4-1.5*sensitivity)*(speechStart===null?1:.72));
@@ -478,6 +492,7 @@ async function record(message = 'Speak naturally. JARVIS answers after you pause
   };
   node.onprocessorerror=()=>{
     if(captureTicket!==generation)return;
+    if(dictating){stop();state('Error','Microphone recording failed. Start dictation again.');return;}
     if(speech&&!speech.ended)deaf();
     else reconnectMicrophone(captureTicket,'Microphone recording failed.');
   };
@@ -486,13 +501,14 @@ async function record(message = 'Speak naturally. JARVIS answers after you pause
   finishCapture=finishRecording;
   $('mic').textContent='Finish recording';
   if(!duringPlayback||!speech||speech.paused){
-    if(wakeWord&&performance.now()>=activeUntil)state('Standby','Say “Jarvis” to start a conversation.');
+    if(!dictating&&wakeWord&&performance.now()>=activeUntil)state('Standby','Say “Jarvis” to start a conversation.');
     else state('Listening',message);
   }
-  $('caption').textContent='Hands-free microphone on. Say “stop listening” to stop.';
+  $('caption').textContent=dictating?'Microphone on for Deepgram dictation.':'Hands-free microphone on. Say “stop listening” to stop.';
 }
 $('microphone-device').onchange=async()=>{
   if(!enabled||busy||speech)return;
+  if($('dictate').dataset.capturing==='true'){stop();return;}
   const ticket=++generation;
   deaf();
   try{await record('Using the selected microphone.');}
@@ -511,6 +527,21 @@ $('mic').onclick=async()=>{
   try{await record();}catch(error){stop();state('Error',error.message);}
 };
 $('stop').onclick=stop;
+$('dictate').onclick=async()=>{
+  if(busy)return;
+  if($('dictate').dataset.capturing==='true'){
+    if(finishCapture)await finishCapture(true);
+    else stop();
+    return;
+  }
+  stop();
+  enabled=true;
+  $('approval').checked=true;
+  $('dictate').dataset.capturing='true';
+  $('dictate').textContent='Finish dictation';
+  try{await record('Speak to dictate with Deepgram.',false,true);}
+  catch(error){stop();state('Error',error.message);}
+};
 $('ask').onclick=()=>{
   const question=$('text').value.trim();
   if(!question){

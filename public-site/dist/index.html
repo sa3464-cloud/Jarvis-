@@ -80,6 +80,7 @@
           <button class="quiet" id="camera-shortcut" type="button"><span class="camera-symbol" aria-hidden="true"></span> Camera</button>
           <button id="load" type="button">Load browser AI</button>
           <button class="quiet" id="keyboard-shortcut" type="button">⌨ <span>Type</span></button>
+          <button class="quiet" id="dictate-shortcut" type="button" title="Connect to the Windows assistant for Deepgram dictation">🎙 Microphone</button>
 
         </div>
       </section>
@@ -93,6 +94,7 @@
           <div class="compose-row">
             <label class="sr" for="question">Your question</label>
             <textarea id="question" maxlength="4000" rows="1" placeholder="Type a message…"></textarea>
+            <button class="quiet" id="dictate-connect" type="button" title="Connect to the Windows assistant for Deepgram dictation">🎙 Dictate</button>
             <button class="quiet" type="button" id="stop" hidden>Stop</button>
             <button id="send" type="submit" disabled>Send</button>
           </div>
@@ -105,6 +107,6 @@
     </div>
   </main>
   <script defer src="dashboard.js"></script>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=deepgram"></script>
 </body>
 </html>

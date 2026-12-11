@@ -133,6 +133,8 @@ $('local-toggle').onclick=()=>{
   else{preferBrowser(true);showMode(false);}
 };
 $('local-connect').onclick=connectPC;
+$('dictate-shortcut').onclick=connectPC;
+$('dictate-connect').onclick=connectPC;
 $('local-retry').onclick=connectPC;
 localFrame.addEventListener('load',()=>{
   if(!localFrame.hidden)localFrame.contentWindow.postMessage({type:'jarvis-connect'},localOrigin);

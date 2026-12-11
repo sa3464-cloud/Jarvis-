@@ -411,7 +411,7 @@ def _groq_transcript(config, part):
         raise RuntimeError('Groq transcription is unavailable. Check the API key or try again.') from None
 
 
-def listen(audio, mime='audio/webm', *, approved=False, details=False):
+def listen(audio, mime='audio/webm', *, approved=False, details=False, deepgram_only=False):
     if not approved:
         raise PermissionError('Approve cloud speech recognition before transcription.')
     extensions = {'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'mp4', 'audio/wav': 'wav', 'audio/mpeg': 'mp3'}
@@ -420,6 +420,8 @@ def listen(audio, mime='audio/webm', *, approved=False, details=False):
         raise ValueError('Audio must be a supported recording under 12 MB.')
     config = settings()
     provider = transcription_provider(config)
+    if deepgram_only and provider != 'Deepgram':
+        raise RuntimeError('Set DEEPGRAM_API_KEY on the Windows assistant to use dictation.')
     if provider == 'Deepgram':
         result = _deepgram_transcript(config, audio, mime)
         return result if details else result['text']
