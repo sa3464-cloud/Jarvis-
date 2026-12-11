@@ -15,6 +15,7 @@ let busy = false, generation = 0;
 let cloudConfigured = true, cloudRecognition = true;
 let history = [];
 let statusRequest;
+let gmailAvailable = false, gmailAccount = '', gmailReply = null, gmailPending = null;
 for (let i=0;i<5;i++) $('bars').appendChild(document.createElement('i'));
 function setHudMeter(channel,fraction) {
   const value=`${Math.round(Math.max(0,Math.min(1,fraction))*100)}%`;
@@ -67,7 +68,8 @@ async function api(path, body, mime='application/json') {
     }
     const error=new Error(payload.error||`Request failed: ${response.status}`);
     error.status=response.status;
-    if(embedded&&error.status===401)lockEmbedded(error.message,'expired');
+    error.code=payload.code;
+    if(embedded&&error.status===401&&error.code!=='gmail_reauth')lockEmbedded(error.message,'expired');
     throw error;
   }
 }
@@ -519,8 +521,137 @@ $('inbox').onclick=async()=>{
     $('text').value=result.spoken;state('Idle',`Fetched ${result.messages.length} unread messages from ${result.account}.`);
     history=[...history,{role:'user',content:'Read my unread inbox messages.'},{role:'assistant',content:result.spoken}].slice(-20);
     if($('approval').checked)await say(result.spoken);
-  }catch(error){state('Error',error.message);}finally{$('inbox').disabled=false;}
+  }catch(error){state('Error',error.message);}finally{$('inbox').disabled=!gmailAvailable;}
 };
+
+function updateGmailControls() {
+  const connected=Boolean(gmailAccount);
+  const waiting=gmailPending!==null;
+  $('email-mode').textContent=gmailAvailable
+    ? (connected ? `Connected · ${gmailAccount}` : 'Connect to send')
+    : 'Disabled in demo mode';
+  $('gmail-connect').hidden=connected;
+  $('gmail-connect').disabled=!gmailAvailable||waiting;
+  $('gmail-controls').hidden=!connected;
+  for(const id of ['gmail-compose','gmail-disconnect','gmail-search','gmail-query','gmail-compose-fields']){
+    $(id).disabled=waiting;
+  }
+  $('gmail-results').querySelectorAll('button').forEach(button=>{button.disabled=waiting;});
+}
+
+function closeGmailCompose() {
+  gmailReply=null;
+  $('gmail-compose-form').reset();
+  $('gmail-compose-form').hidden=true;
+}
+
+function clearGmail(message='') {
+  gmailAccount='';
+  gmailPending=null;
+  closeGmailCompose();
+  $('gmail-search-form').reset();
+  $('gmail-results').replaceChildren();
+  $('gmail-results').hidden=true;
+  $('gmail-status').textContent=message;
+  updateGmailControls();
+}
+
+function openGmailCompose(message=null) {
+  if(!gmailAccount||gmailPending)return;
+  const reply=Boolean(message);
+  closeGmailCompose();
+  gmailReply=message;
+  $('gmail-compose-title').textContent=reply?'Reply':'New message';
+  $('gmail-to').value=message?.reply_to||'';
+  $('gmail-to').readOnly=reply;
+  $('gmail-subject').value=message?.subject||'';
+  $('gmail-subject').readOnly=reply;
+  $('gmail-send').textContent=reply?'Send reply':'Send email';
+  $('gmail-compose-form').hidden=false;
+  $(reply?'gmail-body':'gmail-to').focus();
+}
+
+function showGmailResults(messages) {
+  const results=$('gmail-results');
+  results.replaceChildren();
+  results.hidden=!messages.length;
+  for(const message of messages){
+    const article=document.createElement('article');
+    const subject=document.createElement('strong');
+    subject.textContent=message.subject;
+    const sender=document.createElement('p');
+    sender.textContent=[message.from,message.date].filter(Boolean).join(' · ');
+    const preview=document.createElement('p');
+    preview.textContent=message.snippet;
+    article.append(subject,sender,preview);
+    if(message.reply_to){
+      const reply=document.createElement('button');
+      reply.type='button';
+      reply.className='quiet';
+      reply.textContent='Reply';
+      reply.setAttribute('aria-label',`Reply to ${message.subject}`);
+      reply.onclick=()=>openGmailCompose(message);
+      article.append(reply);
+    }
+    results.append(article);
+  }
+  $('gmail-status').textContent=messages.length
+    ? `Showing ${messages.length} messages.`
+    : 'No messages match your search.';
+}
+
+async function gmailRequest(action,payload,pendingMessage,onSuccess) {
+  if(gmailPending)return;
+  const operation={};
+  gmailPending=operation;
+  updateGmailControls();
+  $('gmail-status').textContent=pendingMessage;
+  try{
+    const result=await (await api('/api/gmail/'+action,JSON.stringify(payload))).json();
+    if(gmailPending===operation)onSuccess(result);
+  }catch(error){
+    if(gmailPending!==operation)return;
+    if(error.code==='gmail_reauth')clearGmail(error.message);
+    else $('gmail-status').textContent=error.message;
+  }finally{
+    if(gmailPending===operation){
+      gmailPending=null;
+      updateGmailControls();
+    }
+  }
+}
+
+$('gmail-connect').onclick=()=>{
+  if(!gmailAvailable||gmailAccount)return;
+  return gmailRequest('connect',{},'Complete Google sign-in in the opened browser.',result=>{
+    gmailAccount=result.account;
+    $('gmail-status').textContent=`Connected to ${gmailAccount}. Search Gmail or compose a message.`;
+  });
+};
+$('gmail-disconnect').onclick=()=>gmailRequest('disconnect',{},'Disconnecting Gmail…',()=>clearGmail('Gmail disconnected.'));
+$('gmail-search-form').onsubmit=event=>{
+  event.preventDefault();
+  if(gmailAccount)return gmailRequest('search',{query:$('gmail-query').value.trim()},'Searching Gmail…',result=>showGmailResults(result.messages));
+};
+$('gmail-compose').onclick=()=>openGmailCompose();
+$('gmail-compose-form').onsubmit=event=>event.preventDefault();
+$('gmail-cancel').onclick=closeGmailCompose;
+$('gmail-send').onclick=()=>{
+  if(!gmailAccount||gmailPending||!$('gmail-compose-form').reportValidity())return;
+  const to=$('gmail-to').value.trim();
+  const subject=$('gmail-subject').value.trim();
+  const body=$('gmail-body').value;
+  if(!body.trim()||(!gmailReply&&!subject)){
+    $('gmail-status').textContent=gmailReply?'Enter a reply.':'Enter a subject and message.';
+    return;
+  }
+  const payload=gmailReply?{message_id:gmailReply.id,to,body}:{to,subject,body};
+  return gmailRequest('send',payload,'Sending through Gmail…',()=>{
+    closeGmailCompose();
+    $('gmail-status').textContent=`Sent to ${to}.`;
+  });
+};
+
 document.addEventListener('keydown',event=>{if(event.key==='Escape')stop();if(event.code==='Space'&&event.target===document.body){event.preventDefault();$('mic').click();}});
 function lockEmbedded(message,reason){
   csrf=undefined;
@@ -529,6 +660,9 @@ function lockEmbedded(message,reason){
   $('conversation').replaceChildren();
   $('thread-empty').hidden=false;
   $('cards').replaceChildren();
+  gmailAvailable=false;
+  $('inbox').disabled=true;
+  clearGmail();
   $('text').value='';
   history=[];
   delete document.body.dataset.paired;
@@ -563,8 +697,9 @@ function showConsole(status, announce=true){
   $('voice-mode').textContent=speechConfigured?`${provider} speech · Windows fallback`:`Windows speech · ${provider} setup needed`;
   $('voice-note').textContent=`Start the microphone for hands-free conversation. JARVIS answers after you pause. ElevenLabs transcribes when available, with Windows as the fallback. Reply text may go to ${provider}. Say “stop listening” to end the session.`;
   $('gmail-voice-note').textContent=`Sign in with your NJIT account when prompted. JARVIS leaves messages unread. When voice is enabled, sender names and subjects may go to ${provider} for speech.`;
-  $('email-mode').textContent=status.demo?'Disabled in demo mode':'Read-only · sign-in on request';
-  $('inbox').disabled=status.demo;
+  gmailAvailable=!status.demo;
+  $('inbox').disabled=!gmailAvailable;
+  updateGmailControls();
   if(announce&&!enabled&&!busy)state('Idle',status.voice_configured?'Ready for text or voice.':'Ready for text or Windows voice recognition.');
   $('issue-code').disabled=false;
   $('revoke-pairing').disabled=false;

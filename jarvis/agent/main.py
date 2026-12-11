@@ -13,7 +13,9 @@ from . import data, voice, conversation, tools
 UI = data.ROOT / 'ui'
 DASHBOARD_ASSETS = data.ROOT.parent / 'public-site' / 'dist'
 PUBLIC_ORIGIN = 'https://seth-jarvis-command-center.sa3464.chatgpt.site'
-EMBED_ACTIONS = {'chat', 'listen', 'listen/local', 'listen/wake', 'speak', 'speak/local', 'inbox', 'disconnect'}
+GMAIL_ACTIONS = {'gmail/connect', 'gmail/search', 'gmail/send', 'gmail/disconnect'}
+EMBED_ACTIONS = {'chat', 'listen', 'listen/local', 'listen/wake', 'speak', 'speak/local',
+                 'inbox', 'disconnect'} | GMAIL_ACTIONS
 
 
 class Pairing:
@@ -85,6 +87,69 @@ class Pairing:
                 self.sessions.pop(token, None)
 
 
+class GmailSessions:
+    """Keep send-capable Google tokens in memory, scoped to the console session."""
+    lifetime = 50 * 60
+
+    def __init__(self):
+        self.lock = Lock()
+        self.active = {}
+        self.pending = None
+
+    def _prune(self):
+        now = monotonic()
+        for session, (_, _, expires) in list(self.active.items()):
+            if expires <= now:
+                self.active.pop(session)
+
+    def connect(self, session):
+        with self.lock:
+            self._prune()
+            if session in self.active:
+                return self.active[session][1]
+            if self.pending is not None:
+                raise RuntimeError('A Gmail sign-in is already in progress on this PC.')
+            pending = {'session': session, 'cancelled': False}
+            self.pending = pending
+        try:
+            token, account = data.connect_email(send=True)
+            with self.lock:
+                if pending['cancelled']:
+                    raise RuntimeError('The Gmail session was disconnected during sign-in.')
+                self.active[session] = (token, account, monotonic() + self.lifetime)
+            return account
+        finally:
+            with self.lock:
+                self.pending = None
+
+    def get(self, session):
+        with self.lock:
+            self._prune()
+            if session in self.active:
+                return self.active[session][:2]
+        raise data.GmailSessionExpired('Connect Gmail to continue. Sign-in may have expired.')
+
+    def disconnect(self, session):
+        with self.lock:
+            self.active.pop(session, None)
+            if self.pending and self.pending['session'] == session:
+                self.pending['cancelled'] = True
+
+    def expire(self, session, token):
+        with self.lock:
+            current = self.active.get(session)
+            if current and current[0] == token:
+                self.active.pop(session)
+
+    def disconnect_embedded(self, standalone):
+        with self.lock:
+            for session in list(self.active):
+                if session != standalone:
+                    self.active.pop(session)
+            if self.pending and self.pending['session'] != standalone:
+                self.pending['cancelled'] = True
+
+
 class LocalServer(ThreadingHTTPServer):
     # Windows SO_REUSEADDR permits multiple servers to share a listening port,
     # leaving requests routed unpredictably between old and new app versions.
@@ -92,6 +157,7 @@ class LocalServer(ThreadingHTTPServer):
 
     def __init__(self, *args, auto_connect=False, **kwargs):
         self.pairing = Pairing()
+        self.gmail = GmailSessions()
         self.auto_connect = auto_connect
         super().__init__(*args, **kwargs)
 
@@ -148,6 +214,31 @@ class Handler(BaseHTTPRequestHandler):
                 'wake_word': config.get('JARVIS_WAKE_WORD') == '1',
                 'csrf': token, 'demo': data.status()['demo'],
                 'model': conversation.status(), **voice.output_status()}
+
+    def gmail_action(self, action, payload, session):
+        gmail = self.server.gmail
+        token = None
+        try:
+            if action == 'gmail/connect':
+                return self.reply(200, {'account': gmail.connect(session)})
+            if action == 'gmail/disconnect':
+                gmail.disconnect(session)
+                return self.reply(200, {'disconnected': True})
+            token, account = gmail.get(session)
+            if action == 'gmail/search':
+                return self.reply(200, {'messages': data.search_email(token, payload.get('query', ''))})
+
+            recipient, body = payload.get('to'), payload.get('body')
+            if not isinstance(recipient, str) or not recipient.strip():
+                raise ValueError('Missing recipient.')
+            if 'message_id' in payload:
+                result = data.reply_email(token, account, payload['message_id'], body, expected_to=recipient)
+            else:
+                result = data.send_email(token, account, recipient, payload.get('subject'), body)
+            return self.reply(200, result)
+        except data.GmailSessionExpired as error:
+            gmail.expire(session, token)
+            return self.reply(409, {'code': 'gmail_reauth', 'error': str(error)})
 
     def do_GET(self):
         if not self.local_host():
@@ -218,6 +309,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, {'code': self.server.pairing.issue()})
             if path == '/api/embed-revoke':
                 self.server.pairing.revoke()
+                self.server.gmail.disconnect_embedded(self.server.csrf)
                 return self.reply(200, {'disconnected': True})
             if embedded:
                 if action == 'auto-connect':
@@ -232,6 +324,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200, self.console_status(session))
                 if action == 'disconnect':
                     self.server.pairing.revoke(token)
+                    self.server.gmail.disconnect(token)
                     return self.reply(200, {'disconnected': True})
                 path = '/api/' + action
             if path == '/api/listen':
@@ -250,6 +343,9 @@ class Handler(BaseHTTPRequestHandler):
                 text = voice.listen_locally(body, approved=approved, wake_sensitivity=sensitivity)
                 return self.reply(200, {'detected': bool(text)})
             payload = json.loads(body)
+            action = path.removeprefix('/api/')
+            if action in GMAIL_ACTIONS:
+                return self.gmail_action(action, payload, token)
             if path == '/api/chat':
                 return self.reply(200, tools.execute(payload.get('question'), payload.get('history', []),
                                                      agent=payload.get('agent')))

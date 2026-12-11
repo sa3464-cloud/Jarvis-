@@ -140,3 +140,64 @@ class LocalEmbeddingTest(unittest.TestCase):
             self.assertTrue(pairing.authorized(token))
         with patch.object(main, 'monotonic', return_value=12 + pairing.code_lifetime + pairing.session_lifetime):
             self.assertFalse(pairing.authorized(token))
+
+    def test_gmail_send_requires_a_local_grant_and_explicit_endpoint(self):
+        token = self.server.csrf
+        message = {'to': 'friend@example.com', 'subject': 'Hello', 'body': 'Test message'}
+        sent = {'id': 'sent-1', 'threadId': 'thread-1'}
+        with (
+            patch.object(main.data, 'connect_email', return_value=('fake-access-token', 'me@example.com')) as connect,
+            patch.object(main.data, 'send_email', return_value=sent) as send,
+            patch.object(main.data, 'reply_email', return_value=sent) as reply,
+            patch.object(main.data, 'search_email', return_value=[{'id': 'message-1'}]) as search,
+        ):
+            path = '/api/gmail/send'
+            self.assertEqual(self.request(path, body=message, token=token, origin=main.PUBLIC_ORIGIN)[0], 403)
+            self.assertEqual(self.request(path, body=message, token='old-session')[0], 403)
+            self.assertEqual(self.request(path, body=message, token=token)[0], 409)
+            send.assert_not_called()
+            opened = self.request('/api/gmail/connect', body={}, token=token)
+            self.assertEqual(opened[0], 200)
+            self.assertEqual(json.loads(opened[2]), {'account': 'me@example.com'})
+            connect.assert_called_once_with(send=True)
+            found = self.request('/api/gmail/search', body={'query': 'is:read'}, token=token)
+            self.assertEqual(json.loads(found[2]), {'messages': [{'id': 'message-1'}]})
+            search.assert_called_once_with('fake-access-token', 'is:read')
+            send.assert_not_called()
+            self.assertEqual(json.loads(self.request(path, body=message, token=token)[2]), sent)
+            send.assert_called_once_with('fake-access-token', 'me@example.com', message['to'],
+                                         message['subject'], message['body'])
+            response = {'to': message['to'], 'message_id': 'message-1', 'body': 'Reply'}
+            self.assertEqual(self.request(path, body=response, token=token)[0], 200)
+            reply.assert_called_once_with('fake-access-token', 'me@example.com', 'message-1', 'Reply',
+                                          expected_to=message['to'])
+            self.assertEqual(self.request('/api/gmail/disconnect', body={}, token=token)[0], 200)
+            expired = self.request(path, body=message, token=token)
+            self.assertEqual(expired[0], 409)
+            self.assertEqual(json.loads(expired[2])['code'], 'gmail_reauth')
+            self.assertEqual(send.call_count, 1)
+
+    def test_gmail_embedded_grant_is_removed_on_disconnect(self):
+        pairing = self.server.pairing
+        token = pairing.connect(pairing.issue())
+        other = pairing.connect(pairing.issue())
+        with patch.object(main.data, 'connect_email', return_value=('fake-access-token', 'me@example.com')):
+            self.assertEqual(self.request('/api/embed/gmail/connect', body={}, token=token)[0], 200)
+        self.assertEqual(self.request('/api/embed/gmail/search', body={}, token=other)[0], 409)
+        self.assertEqual(self.request('/api/embed/disconnect', body={}, token=token)[0], 200)
+        self.assertEqual(self.request('/api/embed/gmail/search', body={}, token=token)[0], 401)
+        with self.assertRaises(main.data.GmailSessionExpired):
+            self.server.gmail.get(token)
+
+    def test_expired_google_token_keeps_the_hosted_console_paired(self):
+        pairing = self.server.pairing
+        token = pairing.connect(pairing.issue())
+        with patch.object(main.data, 'connect_email', return_value=('fake-access-token', 'me@example.com')):
+            self.assertEqual(self.request('/api/embed/gmail/connect', body={}, token=token)[0], 200)
+        with patch.object(main.data, 'search_email', side_effect=main.data.GmailSessionExpired('Gmail expired.')):
+            expired = self.request('/api/embed/gmail/search', body={}, token=token)
+        self.assertEqual(expired[0], 409)
+        self.assertEqual(json.loads(expired[2])['code'], 'gmail_reauth')
+        self.assertTrue(pairing.authorized(token))
+        with self.assertRaises(main.data.GmailSessionExpired):
+            self.server.gmail.get(token)

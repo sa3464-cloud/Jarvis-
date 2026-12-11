@@ -96,11 +96,26 @@ messages, including sender, subject, date, and preview. It does not mark them re
 The connection is not complete until sign-in and the inbox request succeed.
 No real mailbox is accessed in demo mode. No packages are installed.
 
-Tokens and mail stay in process memory, with no disk cache. This first integration
-requires sign-in for each run; it is not a persistent background connection.
-It cannot send, delete, archive, or modify mail. It makes no model or voice calls.
+The inbox-only command keeps its token and mail in process memory and requires
+sign-in for each run. It makes no model or voice calls.
 Mail previews are untrusted content and must never be executed as instructions.
 Do not commit your OAuth JSON or grant broader permissions to work around an error.
+
+### Send new messages and replies
+
+Open **Gmail** in the local Command Center or its paired panel on the hosted
+site, then choose **Connect Gmail to send**. Review and approve the Google consent screen
+for the same NJIT account. If the OAuth project requires declared scopes, add
+`https://www.googleapis.com/auth/gmail.send` alongside `gmail.readonly` in
+Google Auth Platform data access. The existing **Read unread email** action
+still requests read-only access.
+
+Use Gmail search to find read, unread, or archived messages. Select **Reply**
+on a result and review the recipient and message text before choosing **Send reply**.
+For a new message, enter a recipient, subject, and message, then choose **Send email**.
+Send access stays in the local connector's memory for the connected session.
+Choose **Disconnect Gmail** to clear it, or reconnect if it has expired. The
+send and reply controls take message text directly from the compose form.
 
 Protocol references: [Google desktop OAuth](https://developers.google.com/identity/protocols/oauth2/native-app)
 and [Gmail scopes](https://developers.google.com/workspace/gmail/api/auth/scopes).

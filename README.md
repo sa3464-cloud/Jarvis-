@@ -1,7 +1,7 @@
 # JARVIS
 
 Local assistant for Seth. Open the [local Command Center](http://127.0.0.1:8767)
-for voice, text conversation, and read-only Gmail in one interface. See
+for voice, text conversation, and Gmail in one interface. See
 [setup and current capabilities](jarvis/README.md).
 
 On Windows, open [JARVIS.pyw](JARVIS.pyw) to launch the floating desktop core.

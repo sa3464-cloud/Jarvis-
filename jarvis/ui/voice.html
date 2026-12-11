@@ -125,11 +125,44 @@
       </section>
     <section class="panel dock" id="connections" aria-labelledby="connections-title">
       <div class="chat-head">
-        <h2 id="connections-title">Gmail inbox</h2>
-        <button id="inbox" type="button" class="quiet">Read unread email</button>
+        <h2 id="connections-title">Gmail</h2>
+        <div class="actions">
+          <button id="inbox" type="button" class="quiet" disabled>Read unread email</button>
+          <button id="gmail-connect" type="button" disabled>Connect Gmail to send</button>
+        </div>
       </div>
       <p id="gmail-voice-note">Sign in with your NJIT account when prompted. JARVIS leaves messages unread. When voice is enabled, sender names and subjects may go to the speech provider.</p>
       <div id="cards" aria-live="polite"></div>
+      <p id="gmail-status" role="status"></p>
+      <div id="gmail-controls" hidden>
+        <div class="actions">
+          <button id="gmail-compose" type="button">New message</button>
+          <button id="gmail-disconnect" type="button" class="quiet">Disconnect Gmail</button>
+        </div>
+        <form id="gmail-search-form">
+          <p><label for="gmail-query">Search Gmail</label></p>
+          <div class="actions">
+            <input id="gmail-query" type="search" maxlength="1000" placeholder="Sender, subject, or words" autocomplete="off">
+            <button id="gmail-search" type="submit" class="quiet">Search</button>
+          </div>
+        </form>
+        <div id="gmail-results" class="transcript" hidden></div>
+        <form id="gmail-compose-form" class="composer" hidden>
+          <fieldset id="gmail-compose-fields">
+            <legend id="gmail-compose-title">New message</legend>
+            <p><label for="gmail-to">To</label></p>
+            <input id="gmail-to" type="email" maxlength="254" required autocomplete="off">
+            <p><label for="gmail-subject">Subject</label></p>
+            <input id="gmail-subject" type="text" maxlength="250" required autocomplete="off">
+            <p><label for="gmail-body">Message</label></p>
+            <textarea id="gmail-body" rows="4" maxlength="20000" required></textarea>
+            <div class="actions">
+              <button id="gmail-send" type="button">Send email</button>
+              <button id="gmail-cancel" type="button" class="quiet">Cancel</button>
+            </div>
+          </fieldset>
+        </form>
+      </div>
     </section>
     <section class="panel dock" id="pairing-tools" aria-labelledby="pairing-tools-title">
       <h2 id="pairing-tools-title">Connect the hosted Command Center</h2>
