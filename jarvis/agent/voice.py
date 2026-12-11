@@ -9,7 +9,7 @@ import subprocess
 import wave
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -338,9 +338,46 @@ def _recognition_message(error):
 def transcription_provider(config=None):
     if config is None:
         config = settings()
+    if config.get('DEEPGRAM_API_KEY', '').strip():
+        return 'Deepgram'
     if config.get('GROQ_API_KEY', '').strip():
         return 'Groq Whisper'
     return 'ElevenLabs' if config.get('ELEVENLABS_API_KEY', '').strip() else 'Windows'
+
+
+def _deepgram_transcript(config, audio, mime):
+    model = config.get('DEEPGRAM_STT_MODEL', '').strip() or 'nova-3'
+    language = config.get('DEEPGRAM_STT_LANGUAGE', '').strip() or 'en'
+    if not re.fullmatch(r'[a-zA-Z0-9_-]+', model) or not re.fullmatch(r'[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{2,8})*', language):
+        raise RuntimeError('Check the Deepgram model and language in jarvis/.env.')
+    query = urlencode({'model': model, 'language': language, 'smart_format': 'true'})
+    request = Request('https://api.deepgram.com/v1/listen?' + query, data=audio, headers={
+        'Authorization': 'Token ' + config['DEEPGRAM_API_KEY'].strip(), 'Content-Type': mime,
+        'Accept': 'application/json',
+    })
+    try:
+        with build_opener(NoRedirect()).open(request, timeout=12) as response:
+            raw = response.read(2 * 1024 * 1024 + 1)
+        if len(raw) > 2 * 1024 * 1024:
+            raise ValueError
+        alternatives = json.loads(raw)['results']['channels'][0]['alternatives']
+        candidate = alternatives[0] if alternatives else {'transcript': ''}
+        text = candidate['transcript'].strip()
+        confidence = candidate.get('confidence', 1)
+        if type(confidence) not in (int, float) or not 0 <= confidence <= 1:
+            raise ValueError
+        uncertain = bool(text) and confidence < .5
+        return {'text': '' if uncertain else text, 'provider': 'Deepgram', 'uncertain': uncertain}
+    except HTTPError as error:
+        code = error.code
+        error.close()
+        message = ('Deepgram denied access. Check the API key and project permissions.' if code in (401, 403)
+                   else f'Deepgram transcription returned HTTP {code}.')
+        raise RuntimeError(message) from None
+    except (URLError, OSError):
+        raise RuntimeError('Deepgram transcription is unavailable.') from None
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError):
+        raise RuntimeError('Deepgram returned an invalid transcript.') from None
 
 
 def _groq_transcript(config, part):
@@ -382,6 +419,10 @@ def listen(audio, mime='audio/webm', *, approved=False, details=False):
     if mime not in extensions or not audio or len(audio) > MAX_AUDIO:
         raise ValueError('Audio must be a supported recording under 12 MB.')
     config = settings()
+    provider = transcription_provider(config)
+    if provider == 'Deepgram':
+        result = _deepgram_transcript(config, audio, mime)
+        return result if details else result['text']
 
     def multipart(fields):
         boundary = 'jarvis' + secrets.token_hex(16)
@@ -392,7 +433,7 @@ def listen(audio, mime='audio/webm', *, approved=False, details=False):
         return ((prefix + header).encode() + audio + f'\r\n--{boundary}--\r\n'.encode(),
                 f'multipart/form-data; boundary={boundary}')
 
-    if config.get('GROQ_API_KEY', '').strip():
+    if provider == 'Groq Whisper':
         try:
             result = _groq_transcript(config, multipart)
             return result if details else result['text']

@@ -135,7 +135,7 @@ sign-in.
 - Check **Hands-free voice** and speak. JARVIS answers after you pause and
   shows what it heard in the conversation panel.
   Say “stop listening” or press Escape to stop.
-  Audio stays in memory. Groq Whisper or ElevenLabs transcribes the microphone when configured. Reply text goes
+  Audio stays in memory. Deepgram, Groq Whisper, or ElevenLabs transcribes the microphone when configured. Reply text goes
   to the configured speech provider, with Windows speech as a fallback.
 - The waveform and speaking ring follow Windows' real playback position.
   Browser and Gmail tasks show activity and move the core aside. Gmail remains
@@ -242,6 +242,10 @@ and [ElevenLabs transcription](https://elevenlabs.io/docs/api-reference/speech-t
   playback from microphone input. In the browser, interruption requires active
   browser echo cancellation. Headphones avoid room echo and help with quieter
   interruptions.
+- Add `DEEPGRAM_API_KEY` to the gitignored `jarvis/.env` to select Deepgram for
+  microphone transcription. Deepgram defaults to Nova-3 in English. Set
+  `DEEPGRAM_STT_MODEL` or `DEEPGRAM_STT_LANGUAGE` to customize it. Windows
+  recognition is available if the Deepgram request fails. [Deepgram prerecorded speech-to-text](https://developers.deepgram.com/docs/pre-recorded-audio)
 - Groq Whisper defaults to `whisper-large-v3`. Use `GROQ_STT_PROMPT` for vocabulary
   such as product names, names of people, and technical terms. Set `GROQ_STT_LANGUAGE`
   to a two-letter code or `auto`. If the API fails, JARVIS can use ElevenLabs and

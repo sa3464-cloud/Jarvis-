@@ -695,7 +695,8 @@ function showConsole(status, announce=true){
   const provider=status.tts_provider==='fish_audio'?'Fish Audio':'ElevenLabs';
   const speechConfigured=status.tts_configured??status.voice_configured;
   $('voice-mode').textContent=speechConfigured?`${provider} speech · Windows fallback`:`Windows speech · ${provider} setup needed`;
-  $('voice-note').textContent=`Start the microphone for hands-free conversation. JARVIS answers after you pause. ElevenLabs transcribes when available, with Windows as the fallback. Reply text may go to ${provider}. Say “stop listening” to end the session.`;
+  const recognizer=status.voice_configured?`${status.stt_provider || 'Cloud speech recognition'} transcribes, with Windows as the fallback.`:'Windows handles transcription locally.';
+  $('voice-note').textContent=`Start the microphone for hands-free conversation. JARVIS answers after you pause. ${recognizer} Reply text may go to ${provider}. Say “stop listening” to end the session.`;
   $('gmail-voice-note').textContent=`Sign in with your NJIT account when prompted. JARVIS leaves messages unread. When voice is enabled, sender names and subjects may go to ${provider} for speech.`;
   gmailAvailable=!status.demo;
   $('inbox').disabled=!gmailAvailable;

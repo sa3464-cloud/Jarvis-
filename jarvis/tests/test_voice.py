@@ -84,6 +84,35 @@ class WindowsMicrophoneTest(unittest.TestCase):
             recognize.assert_not_called()
 
 
+class DeepgramMicrophoneTest(unittest.TestCase):
+    def test_configured_deepgram_takes_priority_and_receives_the_raw_recording(self):
+        config = {'DEEPGRAM_API_KEY': 'fixture-key', 'GROQ_API_KEY': 'other-key'}
+        audio = voice.pcm_wave(b'\x00\x00')
+        result = {'results': {'channels': [{'alternatives': [
+            {'transcript': 'Open Calculator.', 'confidence': .96}
+        ]}]}}
+        with patch.object(voice, 'settings', return_value=config), patch.object(voice, 'build_opener') as opener:
+            opener.return_value.open.return_value.__enter__.return_value.read.return_value = json.dumps(result).encode()
+            self.assertEqual(voice.transcription_provider(), 'Deepgram')
+            self.assertEqual(voice.listen(audio, 'audio/wav', approved=True, details=True),
+                             {'text': 'Open Calculator.', 'provider': 'Deepgram', 'uncertain': False})
+        request = opener.return_value.open.call_args.args[0]
+        self.assertEqual(request.full_url, 'https://api.deepgram.com/v1/listen?model=nova-3&language=en&smart_format=true')
+        self.assertEqual(request.get_header('Authorization'), 'Token fixture-key')
+        self.assertEqual(request.get_header('Content-type'), 'audio/wav')
+        self.assertEqual(request.data, audio)
+
+    def test_low_confidence_transcript_cannot_be_routed_as_an_action(self):
+        config = {'DEEPGRAM_API_KEY': 'fixture-key'}
+        result = {'results': {'channels': [{'alternatives': [
+            {'transcript': 'Open Calculator.', 'confidence': .3}
+        ]}]}}
+        with patch.object(voice, 'settings', return_value=config), patch.object(voice, 'build_opener') as opener:
+            opener.return_value.open.return_value.__enter__.return_value.read.return_value = json.dumps(result).encode()
+            self.assertEqual(voice.listen(b'audio', approved=True, details=True),
+                             {'text': '', 'provider': 'Deepgram', 'uncertain': True})
+
+
 class ElevenLabsMicrophoneTest(unittest.TestCase):
     def test_transcription_defaults_to_english_without_audio_event_tags(self):
         audio = voice.pcm_wave(b'\x00\x00')
