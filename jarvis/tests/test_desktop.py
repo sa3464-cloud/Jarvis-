@@ -1,4 +1,5 @@
 import io
+import time
 import unittest
 from unittest.mock import Mock, patch
 import wave
@@ -34,8 +35,27 @@ class DesktopAudioTest(unittest.TestCase):
     def test_voice_transcript_submits_immediately(self):
         desktop = Mock()
         desktop.hidden = False
+        desktop.speech_confirmation = None
         Desktop.hear(desktop, ' Explain how a resistor works ')
-        desktop.submit.assert_called_once_with('Explain how a resistor works')
+        desktop.submit.assert_called_once_with('Explain how a resistor works', from_voice=True)
+
+    def test_app_correction_needs_a_current_affirmative_response(self):
+        for utterance, time_left, expected in (
+            ('Yes.', 5, 'Open Calculator'), ('No.', 5, None), ('Yes.', -5, 'Yes.'),
+            ('Open Notepad', 5, 'Open Notepad'),
+        ):
+            with self.subTest(utterance=utterance, time_left=time_left):
+                desktop = Mock()
+                desktop.hidden = False
+                desktop.speech_confirmation = ('Open Calculator', time.monotonic() + time_left)
+                Desktop.hear(desktop, utterance)
+                self.assertIsNone(desktop.speech_confirmation)
+                if expected == 'Open Calculator':
+                    desktop.submit.assert_called_once_with(expected)
+                elif expected:
+                    desktop.submit.assert_called_once_with(expected, from_voice=True)
+                else:
+                    desktop.submit.assert_not_called()
 
     def test_voice_stop_command_does_not_start_a_chat_turn(self):
         desktop = Mock()

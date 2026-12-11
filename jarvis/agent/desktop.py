@@ -102,8 +102,8 @@ class Console:
         self.status()
         return self.request(path, body, mime, approved)
 
-    def ask(self, question, history):
-        return self.post('/api/chat', {'question': question, 'history': history})
+    def ask(self, question, history, *, voice_input=False):
+        return self.post('/api/chat', {'question': question, 'history': history, 'voice_input': voice_input})
 
     def transcribe(self, audio):
         if not self.token:
@@ -167,6 +167,7 @@ class Desktop:
         self.panel = Spring(0, 0)
         self.compact = self.hidden = self.can_hide = False
         self.mic = self.playback = self.drag = None
+        self.speech_confirmation = None
         self.waveform = ()
         self.energy = self.progress = self.complete_until = 0.0
         self.last_frame = time.monotonic()
@@ -378,6 +379,7 @@ class Desktop:
             self.start_listening()
 
     def stop_voice(self):
+        self.speech_confirmation = None
         self.job += 1
         self.voice_enabled.set(False)
         self.retry_mic_at = 0.
@@ -436,7 +438,7 @@ class Desktop:
             self.microphone_selector.configure(values=list(devices))
 
     def start_listening(self):
-        if self.mic:
+        if self.mic or (self.playback and self.speech_confirmation):
             return
         try:
             if self.mic_factory is Microphone:
@@ -534,12 +536,13 @@ class Desktop:
     def send_entry(self):
         self.submit(self.entry.get())
 
-    def submit(self, question):
+    def submit(self, question, *, from_voice=False):
         if self.status in ('thinking', 'executing', 'speaking'):
             return
         question = question.strip()
         if not question:
             return
+        self.speech_confirmation = None
         try:
             action, _ = tools.intent(question)
         except ValueError as error:
@@ -559,7 +562,8 @@ class Desktop:
             self.change_state('thinking', 'JARVIS is thinking')
             self.display(question + '\n\nWaiting for a reply…')
         history = self.history.copy()
-        self.run('answer', lambda: self.console.ask(question, history))
+        self.run('answer', lambda: self.console.ask(question, history, voice_input=True)
+                 if from_voice else self.console.ask(question, history))
 
     def run(self, kind, operation):
         token = self.job
@@ -601,7 +605,16 @@ class Desktop:
             self.display('That recording was too long. Try a shorter question.')
         else:
             self.active_until = time.monotonic() + FOLLOW_UP_SECONDS
-            self.submit(text)
+            proposal, self.speech_confirmation = self.speech_confirmation, None
+            if proposal and time.monotonic() < proposal[1]:
+                if words in ('yes', 'yes please'):
+                    self.submit(proposal[0])
+                    return
+                if words in ('no', 'cancel'):
+                    self.display('Cancelled. Listening again.')
+                    self.start_listening()
+                    return
+            self.submit(text, from_voice=True)
             return
         self.start_listening()
 
@@ -631,6 +644,8 @@ class Desktop:
                 self.hear(result['text'])
             elif kind == 'answer':
                 text = result['answer']
+                if result.get('confirmation'):
+                    self.speech_confirmation = (result['confirmation'], time.monotonic() + FOLLOW_UP_SECONDS)
                 if not result.get('model_missing') and not result.get('local_action'):
                     self.history = [*self.history, {'role': 'user', 'content': self.question},
                                     {'role': 'assistant', 'content': text}][-20:]
@@ -675,7 +690,12 @@ class Desktop:
                     self.playback = None
                     self.progress = 0.
                     self.active_until = now + FOLLOW_UP_SECONDS
-                    self.update_listening_state()
+                    if self.speech_confirmation:
+                        self.speech_confirmation = (self.speech_confirmation[0], self.active_until)
+                    if self.mic:
+                        self.update_listening_state()
+                    elif self.voice_enabled.get() and not self.hidden:
+                        self.start_listening()
                 else:
                     self.progress, peaks, energy = self.playback.snapshot()
                     if not self.mic or self.capture.candidate is None:

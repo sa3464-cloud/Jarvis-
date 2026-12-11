@@ -14,6 +14,7 @@ const FOLLOW_UP_MS = 25000;
 let busy = false, generation = 0;
 let cloudConfigured = true, cloudRecognition = true;
 let history = [];
+let speechConfirmation;
 let statusRequest;
 let gmailAvailable = false, gmailAccount = '', gmailReply = null, gmailPending = null;
 for (let i=0;i<5;i++) $('bars').appendChild(document.createElement('i'));
@@ -96,12 +97,13 @@ function showAction(result) {
     row.appendChild(link);$('conversation').appendChild(row);
   }
 }
-async function ask(question) {
+async function ask(question, fromVoice=false) {
   if(!question.trim())throw Error('Type or say a question first.');
+  speechConfirmation=undefined;
   deaf();busy=true;const ticket=++generation;$('ask').disabled=true;
   state('Thinking','JARVIS is thinking locally…');addTurn('user',question);
   try{
-    const result=await (await api('/api/chat',JSON.stringify({question,history}))).json();
+    const result=await (await api('/api/chat',JSON.stringify({question,history,voice_input:fromVoice}))).json();
     if(ticket!==generation)return;
     addTurn('assistant',result.answer);
     showAction(result);
@@ -122,7 +124,8 @@ async function ask(question) {
     $('model').textContent=result.model_missing?'Model unavailable — limited fallback only':result.action&&result.action!=='conversation'?result.model:`${result.provider || 'Local Ollama'} · ${result.model}`;
     if(!result.model_missing&&!result.local_action)history=[...history,{role:'user',content:question},{role:'assistant',content:result.answer}].slice(-20);
     busy=false;state('Idle',result.model_missing?'The conversation model is unavailable. Check the message below.':'Answer ready.');
-    if($('approval').checked)await say(result.spoken);
+    if(result.confirmation) speechConfirmation={command:result.confirmation, expires:performance.now()+FOLLOW_UP_MS};
+    if($('approval').checked)await say(result.spoken, !result.confirmation);
     else if(enabled)await record();
   }catch(error){
     if(ticket!==generation)return;
@@ -142,6 +145,7 @@ function deaf() {
   $('microphone-diagnostics').textContent='Microphone off';
 }
 function stop() {
+  speechConfirmation=undefined;
   clearTimeout(retryMicrophone);
   activeUntil=0;
   generation++; enabled=false; deaf(); busy=false;
@@ -154,7 +158,7 @@ async function resumeListening(message) {
   try{await record(`${message} Listening again.`);}
   catch(error){stop();state('Error',error.message);}
 }
-async function say(text) {
+async function say(text, allowBarge=true) {
   approved();
   if(speech){speech.pause();speech.src='';speech=null;}
   if(speechURL){URL.revokeObjectURL(speechURL);speechURL=null;}
@@ -174,7 +178,7 @@ async function say(text) {
     await new Promise((resolve,reject)=>{
       playback.onplaying=()=>{
         if(ticket!==generation)return;
-        if(enabled&&!bargeCapture)bargeCapture=record(undefined,true).catch(()=>{});
+        if(enabled&&allowBarge&&!bargeCapture)bargeCapture=record(undefined,true).catch(()=>{});
         state('Speaking',localVoice?`${notice?notice+' ':''}Using the built-in Windows voice.`:'Speak to interrupt when echo cancellation is available.');
       };
       playback.onwaiting=()=>{
@@ -199,6 +203,7 @@ async function say(text) {
     state('Idle',localVoice?'Spoken with the built-in Windows voice.':'Speech finished.');
     if(enabled){
       activeUntil=performance.now()+FOLLOW_UP_MS;
+      if(!allowBarge&&speechConfirmation)speechConfirmation.expires=activeUntil;
       if(bargeCapture)await bargeCapture;
       if(ticket!==generation||!enabled)return;
       if(finishCapture){state('Listening','Ready for your follow-up.');return;}
@@ -231,7 +236,19 @@ async function hear(transcript) {
   }
   $('caption').textContent=`Heard (${transcriptProvider}): ${transcript}`;
   activeUntil=performance.now()+FOLLOW_UP_MS;
-  await ask(transcript);
+  const proposal=speechConfirmation;
+  speechConfirmation=undefined;
+  if(proposal&&performance.now()<proposal.expires){
+    if(words==='yes'||words==='yes please'){
+      await ask(proposal.command);
+      return;
+    }
+    if(words==='no'||words==='cancel'){
+      await record('Cancelled. Listening again.');
+      return;
+    }
+  }
+  await ask(transcript,true);
 }
 async function speechWav(chunks, startFrame, endFrame, inputRate) {
   const capturedFrames=endFrame-startFrame;

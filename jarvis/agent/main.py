@@ -348,7 +348,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.gmail_action(action, payload, token)
             if path == '/api/chat':
                 return self.reply(200, tools.execute(payload.get('question'), payload.get('history', []),
-                                                     agent=payload.get('agent')))
+                                                     agent=payload.get('agent'),
+                                                     voice_input=payload.get('voice_input') is True))
             if path == '/api/speak/local':
                 return self.reply(200, voice.speak(payload.get('text'), approved=approved, local=True), 'audio/wav')
             if path == '/api/speak':

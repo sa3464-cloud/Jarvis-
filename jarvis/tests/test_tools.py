@@ -7,6 +7,24 @@ from jarvis.agent.main import LocalServer, Handler
 
 
 class CommandTests(unittest.TestCase):
+    def test_misheard_spoken_app_commands_are_proposed_without_acting(self):
+        for heard, command in (('all been a calculator', 'Open Calculator'),
+                               ('OP a apple music.', 'Open Apple Music')):
+            with self.subTest(heard=heard), patch.object(tools.local_actions, 'run') as launch, patch.object(
+                tools.conversation, 'answer'
+            ) as model:
+                result = tools.execute(heard, voice_input=True)
+                self.assertIn(heard, result['answer'])
+                self.assertEqual(result['confirmation'], command)
+                launch.assert_not_called()
+                model.assert_not_called()
+
+    def test_speech_repair_does_not_guess_from_questions_or_typed_text(self):
+        with patch.object(tools.conversation, 'answer', return_value={'answer': 'Ordinary chat'}) as model:
+            tools.execute('What is a calculator?', voice_input=True)
+            tools.execute('OP a apple music')
+            self.assertEqual(model.call_count, 2)
+
     def test_server_port_cannot_be_shared(self):
         with LocalServer(('127.0.0.1', 0), Handler) as server:
             with self.assertRaises(OSError):

@@ -302,6 +302,12 @@ The floating assistant and local Command Center route commands from typed
 input and microphone transcripts. In the hosted console, connect to the local
 PC to use these commands. Type `/actions` for the command list.
 
+If microphone transcription sounds like a misheard **Open app** command, Jarvis
+shows what it heard and asks if you meant the matching app. Say **yes** to open
+it, **no** to cancel, or give a different command. The suggestion expires after
+the follow-up window. This applies to known app names such as Calculator and
+Apple Music.
+
 - “Read my unread email” or “Check my inbox”: Google authorization followed by
   up to five unread sender/subject summaries and detailed cards. No mail is sent
   or marked read. Authorization may be required on each request.

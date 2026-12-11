@@ -23,6 +23,7 @@ ACTION_HELP = '\n'.join([
     '/calendar list [DAYS] or /calendar create "TITLE" ISO_START ISO_END',
     '/home status|on|off ENTITY_ID',
 ])
+VOICE_APPS = {*local_actions.APPS, 'apple music', 'spotify', 'chrome', 'edge', 'vs code'}
 
 
 class CommandError(ValueError):
@@ -176,9 +177,27 @@ def run_action(action, args):
             'action': action, 'sources': [], 'local_action': True}
 
 
-def execute(question, history=None, *, agent=None):
+def speech_correction(question):
+    if not isinstance(question, str) or len(question) > 200:
+        return None
+    words = ' '.join(re.findall(r'[^\W_]+', question.casefold()))
+    match = re.fullmatch(
+        r'(?:(?:hey )?jarvis )?(?:(?:all been|al been|oh pen|o pen|op)(?: (?:a|an|the))?|open (?:a|an)) (.+)',
+        words,
+    )
+    if match and match[1] in VOICE_APPS:
+        command = f'Open {match[1].title()}'
+        spoken = f'Did you mean {command}? Say yes or no.'
+        return {'answer': f'I heard “{question}”. {spoken}', 'spoken': spoken,
+                'model_missing': False, 'model': 'Speech correction', 'action': 'speech_correction',
+                'local_action': True, 'sources': [], 'confirmation': command}
+
+
+def execute(question, history=None, *, agent=None, voice_input=False):
     if agent is not None:
         return agents.run(agent, question, history)
+    if voice_input and (correction := speech_correction(question)):
+        return correction
     if isinstance(question, str) and question.startswith('/'):
         command, _, prompt = question[1:].partition(' ')
         if command in agents.ON_DEMAND:
