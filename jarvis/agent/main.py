@@ -365,6 +365,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(404, {'error': 'Not found'})
         except PermissionError as error:
             self.reply(403, {'error': str(error)})
+        except tools.CommandError as error:
+            self.reply(400, {'error': str(error)})
         except (ValueError, TypeError, AttributeError):
             self.reply(400, {'error': 'Invalid request.'})
         except RuntimeError as error:

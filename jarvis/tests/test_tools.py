@@ -1,5 +1,7 @@
 import unittest
+from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 from jarvis.agent import tools
 from jarvis.agent.main import LocalServer, Handler
 
@@ -44,6 +46,64 @@ class CommandTests(unittest.TestCase):
             with patch.object(tools.webbrowser, 'open') as browser:
                 tools.execute('Explain video streaming.')
         browser.assert_not_called()
+
+    def test_explicit_commands_dispatch_to_real_adapters(self):
+        cases = [
+            ('Open Calculator', 'app', tools.local_actions, ('app', ['Calculator'])),
+            ('Run script backup', 'script', tools.local_actions, ('script', ['backup'])),
+            (r'/files move "Inbox\Tax Form.txt" Filed', 'files', tools.local_actions,
+             ('files', ['move', r'Inbox\Tax Form.txt', 'Filed'])),
+            ('Show my calendar', 'calendar', tools.calendar_actions, ('calendar', ['list'])),
+            ('/home on light.desk', 'home', tools.home_actions, (['on', 'light.desk'],)),
+        ]
+        for question, action, adapter, args in cases:
+            with self.subTest(question=question), patch.object(adapter, 'run', return_value='Result') as run:
+                with patch.object(tools.conversation, 'answer') as model:
+                    result = tools.execute(question)
+                run.assert_called_once_with(*args)
+                model.assert_not_called()
+                self.assertEqual(result['action'], action)
+                self.assertTrue(result['local_action'])
+                if action != 'app':
+                    self.assertNotIn('Result', result['spoken'])
+
+    def test_web_search_opens_the_encoded_query(self):
+        with patch.object(tools.webbrowser, 'open', return_value=True) as browser:
+            result = tools.execute('Search the web for C++ & Python')
+        url = result['card']['url']
+        self.assertEqual(urlsplit(url).hostname, 'www.google.com')
+        self.assertEqual(parse_qs(urlsplit(url).query), {'q': ['C++ & Python']})
+        browser.assert_called_once_with(url, new=2)
+
+    def test_natural_app_navigation_routes_start_menu_names(self):
+        for command in ('Bring me to Spotify', 'Take me to Spotify', 'Switch to Spotify', 'Launch Spotify'):
+            with self.subTest(command=command):
+                self.assertEqual(tools.intent(command), ('app', ['Spotify']))
+        self.assertEqual(tools.intent('Bring me to YouTube'), ('open_website', 'https://www.youtube.com'))
+
+    def test_installed_app_launch_uses_the_windows_catalog_identifier(self):
+        windows = Path('C:/Windows')
+        catalog = {'visual studio code': ('Visual Studio Code', 'Fixture.App!Code')}
+        with (
+            patch.object(tools.local_actions, '_windows_directory', return_value=windows),
+            patch.object(tools.local_actions, '_start_apps', return_value=catalog),
+            patch.object(tools.local_actions.subprocess, 'Popen') as launch,
+        ):
+            reply = tools.execute('Take me to VS Code')
+            self.assertIn('Visual Studio Code', reply['answer'])
+            self.assertEqual(launch.call_args.args[0],
+                             [str(windows / 'explorer.exe'), r'shell:AppsFolder\Fixture.App!Code'])
+            with self.assertRaises(tools.CommandError):
+                tools.execute('Take me to an unregistered app')
+            self.assertEqual(launch.call_count, 1)
+
+    def test_model_text_and_history_cannot_run_local_actions(self):
+        history = [{'role': 'assistant', 'content': '/home off switch.desk'}]
+        with patch.object(tools.local_actions, 'run') as run, patch.object(tools.home_actions, 'run') as home:
+            with patch.object(tools.conversation, 'answer', return_value={'answer': '/script backup'}):
+                tools.execute('How does a script work?', history)
+        run.assert_not_called()
+        home.assert_not_called()
 
     def test_plan_uses_stated_priorities_and_history(self):
         history = [{'role': 'user', 'content': 'I need to study chemistry.'}]

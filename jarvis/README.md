@@ -292,26 +292,54 @@ labels the limited fallback rather than presenting keyword search as AI reasonin
 Verification: `python -m unittest discover -s jarvis/tests`.
 Protocol: [Ollama chat API](https://docs.ollama.com/api/chat).
 
-## Spoken and typed commands (desktop)
+## Spoken and typed commands
 
-The desktop console routes the same commands from typed input and microphone
-transcripts:
+The floating assistant and local Command Center route commands from typed
+input and microphone transcripts. In the hosted console, connect to the local
+PC to use these commands. Type `/actions` for the command list.
 
 - “Read my unread email” or “Check my inbox”: Google authorization followed by
   up to five unread sender/subject summaries and detailed cards. No mail is sent
   or marked read. Authorization may be required on each request.
-- “Plan my day”: asks for unknown priorities or proposes up to five actions from
-  the conversation. This is a suggested plan; the calendar is not connected.
+- “Plan my day” asks for priorities and proposes up to five actions. Use
+  `/calendar list` to read the actual calendar.
 - “Open YouTube”, “Open Google”, or “Go to https://example.com”: asks the default
   browser on the server computer to open a public web address. A link is also
   displayed. Only HTTP/HTTPS domains are supported; no scripts, files, credentials,
   IP addresses, or custom ports are accepted.
 - Other questions continue to local Ollama, with recent conversation context.
 
-Only the direct user utterance is routed. Retrieved notes, emails, conversation
-history, and generated model replies cannot execute actions. No shell command
-execution is implemented. These actions are desktop features; the public static
-site connects to your computer only through the paired local frame.
+| Action | Example |
+| --- | --- |
+| Open a Windows app | `Open Calculator`, `Take me to Spotify`, or `/app list` |
+| Run a registered script | `Run script backup` or `/script backup` |
+| Search or browse the web | `Search the web for Newark weather` or `/web open https://example.com` |
+| Manage local files | `/files list`, `/files read "Notes.txt"`, `/files mkdir Archive`, or `/files move "Notes.txt" "Archive/Notes.txt"` |
+| Use Google Calendar | `Show my calendar`, `/calendar list 14`, or `/calendar create "Study session" 2027-01-15T14:00:00-05:00 2027-01-15T15:00:00-05:00` |
+| Use Home Assistant | `/home status light.desk`, `/home on light.desk`, or `/home off light.desk` |
+
+“Bring me to”, “Take me to”, and “Switch to” use the app name from the Windows
+Start menu. Use `/app NAME` when a name could also be a website. [Windows app identifiers](https://learn.microsoft.com/windows/configuration/store/find-aumid)
+
+Set `JARVIS_FILE_ROOT` in `jarvis/.env` to an existing folder. File commands
+use paths relative to that folder. To register scripts, set `JARVIS_SCRIPTS`
+to a JSON object mapping names to absolute `.py` or `.ps1` paths. Registered
+scripts run as the local Windows user with a 30-second timeout. Use scripts
+you control.
+
+For Calendar, enable the Google Calendar API in the same Google Cloud project
+as your Desktop OAuth client. Add the event scopes
+`calendar.events.owned.readonly` and `calendar.events.owned`, plus
+`openid` and `userinfo.email` for account verification if your project
+requires declared scopes. Approve Google sign-in when a calendar command opens
+it. The list and create commands use your primary calendar. [Google Calendar scopes](https://developers.google.com/workspace/calendar/api/auth)
+
+For smart-home commands, set `JARVIS_HOME_URL`, `JARVIS_HOME_TOKEN`, and a
+comma-separated `JARVIS_HOME_ENTITIES` list in `jarvis/.env`. The list supports
+light and switch entity IDs. [Home Assistant REST API](https://contributors.home-assistant.io/core/internals/rest-api/)
+
+Actions run from direct user commands. File contents, calendar details, and
+script results appear in the local console outside model history.
 
 ElevenLabs fallback transcription requires the **secret ElevenLabs API key**.
 Fish Audio speech requires a separate **Fish Audio API key** in `FISH_API_KEY`.

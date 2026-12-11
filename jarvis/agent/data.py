@@ -73,6 +73,7 @@ def profile():
     return path.read_text(encoding='utf-8')[:6000] if path.is_file() else 'Preferred name: Seth.'
 
 
+GOOGLE_ACCOUNT = 'sa3464@njit.edu'
 GMAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly'
 GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send'
 GMAIL_URL = 'https://gmail.googleapis.com/gmail/v1/users/me/'
@@ -97,7 +98,7 @@ def _google_json(url, token=None, form=None, *, payload=None):
         # Never expose an OAuth code, client secret, token, or message body in errors.
         code = error.code
         error.close()
-        if code == 401 and token:
+        if code == 401 and token and url.startswith(GMAIL_URL):
             raise GmailSessionExpired('Gmail sign-in expired. Connect to Gmail again.') from None
         raise RuntimeError(f'Google returned HTTP {code}. Check API access, consent, and NJIT account policy.') from None
     except (URLError, TimeoutError):
@@ -106,13 +107,13 @@ def _google_json(url, token=None, form=None, *, payload=None):
         raise RuntimeError('Google returned an unusable response.') from None
 
 
-def connect_email(client_path=None, expected_email='sa3464@njit.edu', timeout=180, *, send=False):
-    """Interactive desktop OAuth. Tokens exist in process memory only."""
+def connect_google(scopes, *, service, access, expected_email=GOOGLE_ACCOUNT, client_path=None, timeout=180):
+    """Obtain a scope-bound Google access token through interactive desktop OAuth."""
     if DEMO:
-        raise RuntimeError('Demo mode does not access real email. Set JARVIS_DEMO=0 to opt in.')
+        raise RuntimeError(f'Demo mode does not access {service}. Set JARVIS_DEMO=0 to opt in.')
     path = Path(client_path) if client_path else ROOT / '.secrets' / 'google-oauth.json'
     if not path.is_file():
-        raise RuntimeError('Missing Google Desktop OAuth client file. See jarvis/README.md, Email connection.')
+        raise RuntimeError('Missing Google Desktop OAuth client file. Set up jarvis/.secrets/google-oauth.json.')
     try:
         client = json.loads(path.read_text(encoding='utf-8-sig'))['installed']
         client_id = client['client_id']
@@ -126,7 +127,6 @@ def connect_email(client_path=None, expected_email='sa3464@njit.edu', timeout=18
     verifier = secrets.token_urlsafe(64)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b'=').decode()
     result = {}
-    scopes = (GMAIL_SCOPE, GMAIL_SEND_SCOPE) if send else (GMAIL_SCOPE,)
 
     class Callback(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -163,7 +163,6 @@ def connect_email(client_path=None, expected_email='sa3464@njit.edu', timeout=18
             'code_challenge_method': 'S256', 'access_type': 'online',
             'prompt': 'consent', 'login_hint': expected_email,
         })
-        access = 'read and send Gmail' if send else 'read Gmail'
         print(f'Sign in to Google in your browser. Requesting permission to {access}.')
         if not webbrowser.open(url):
             print('Open this sign-in URL in your browser:\n' + url)
@@ -183,6 +182,14 @@ def connect_email(client_path=None, expected_email='sa3464@njit.edu', timeout=18
     token = token_data.get('access_token')
     if not token:
         raise RuntimeError('Google did not return an access token.')
+    return token
+
+
+def connect_email(client_path=None, expected_email=GOOGLE_ACCOUNT, timeout=180, *, send=False):
+    """Authorize and verify the configured Gmail account."""
+    scopes = (GMAIL_SCOPE, GMAIL_SEND_SCOPE) if send else (GMAIL_SCOPE,)
+    token = connect_google(scopes, service='Gmail', access='read and send Gmail' if send else 'read Gmail',
+                           expected_email=expected_email, client_path=client_path, timeout=timeout)
     profile = _google_json(GMAIL_URL + 'profile', token=token)
     if profile.get('emailAddress', '').casefold() != expected_email.casefold():
         raise RuntimeError('Signed into a different account. Run again and select your NJIT account.')

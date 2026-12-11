@@ -4,3 +4,4 @@ __pycache__/
 jarvis/memory/*.md
 jarvis/.secrets/
 jarvis/memory/agents/
+jarvis/workspace/

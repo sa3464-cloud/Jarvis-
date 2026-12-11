@@ -1,10 +1,11 @@
 """Explicit command routing. Model replies and retrieved content never run actions."""
 import ipaddress
 import re
+import shlex
 import webbrowser
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urlencode, urlsplit, urlunsplit
 
-from . import agents, conversation, data
+from . import agents, calendar_actions, conversation, data, home_actions, local_actions
 from .email import spoken_summary
 
 SITES = {'youtube': 'https://www.youtube.com', 'google': 'https://www.google.com',
@@ -12,6 +13,20 @@ SITES = {'youtube': 'https://www.youtube.com', 'google': 'https://www.google.com
          'github': 'https://github.com', 'chatgpt': 'https://chatgpt.com',
          'njit': 'https://www.njit.edu'}
 PRIORITIES_QUESTION = 'What are your top priorities and fixed commitments today?'
+ACTION_MODELS = {'app': 'App launcher', 'script': 'Script runner', 'files': 'File manager',
+                 'calendar': 'Google Calendar', 'home': 'Home Assistant', 'actions': 'Jarvis commands'}
+ACTION_HELP = '\n'.join([
+    '/app list or /app calculator',
+    '/script list or /script SCRIPT_NAME',
+    '/web search SEARCH_TERMS or /web open https://example.com',
+    '/files list [PATH], /files read PATH, /files mkdir PATH, /files move SOURCE DESTINATION',
+    '/calendar list [DAYS] or /calendar create "TITLE" ISO_START ISO_END',
+    '/home status|on|off ENTITY_ID',
+])
+
+
+class CommandError(ValueError):
+    """An explicit command needs a correction the console can display."""
 
 
 def plan_day(question, history):
@@ -48,15 +63,61 @@ def intent(question):
     text = question.strip()
     text = re.sub(r'^(?:hey\s+)?jarvis[,\s]+', '', text, flags=re.I)
     text = re.sub(r'^(?:please\s+|(?:can|could|would) you\s+)', '', text, flags=re.I)
+    if text.startswith('/') and len(text) > 1:
+        command, *rest = text[1:].split(maxsplit=1)
+        command = command.lower()
+        if command == 'web' or command in ACTION_MODELS:
+            arguments = rest[0] if rest else ''
+            search = re.fullmatch(r'search\s+(.+)', arguments, re.I)
+            if command == 'web' and search:
+                return 'search_web', search_url(search.group(1))
+            parser = shlex.shlex(arguments, posix=True)
+            parser.whitespace_split = True
+            parser.commenters = parser.escape = ''
+            try:
+                args = list(parser)
+            except ValueError:
+                raise CommandError('Close the quotation marks around each path or title.') from None
+            if command == 'web':
+                if len(args) == 2 and args[0].lower() == 'open':
+                    return 'open_website', website_url(args[1])
+                raise CommandError('Use /web search SEARCH_TERMS or /web open WEBSITE.')
+            return command, args
     text = re.sub(r'\s+please[.!?]*$', '', text, flags=re.I).strip()
+    match = re.fullmatch(r'(?:bring (?:me to|to me to)|take me to|switch to|launch|open (?:the )?app)\s+(.+)', text, re.I)
+    if match:
+        return destination(match.group(1))
+    match = re.fullmatch(r'run (?:the )?script ([\w-]+)[.!?]*', text, re.I | re.ASCII)
+    if match:
+        return 'script', [match.group(1)]
+    if re.fullmatch(r'(?:show|check|list) (?:my |the )?calendar[.!?]*', text, re.I):
+        return 'calendar', ['list']
+    match = re.fullmatch(r'(?:search|browse) (?:the )?web for (.+)', text, re.I)
+    if match:
+        return 'search_web', search_url(match.group(1))
     if re.fullmatch(r'(?:read|check|show|summari[sz]e)(?: me)?(?: my| the)?(?: unread)? (?:e-?mails?|inbox|messages)(?: aloud| out loud)?[.!?]*', text, re.I):
         return 'read_inbox', None
     if re.match(r'^(?:plan|organize|organise)(?: out)? (?:my|the|your) day\b', text, re.I):
         return 'plan_day', None
-    match = re.fullmatch(r'(?:open|visit|go to)(?: the website| website)?\s+(.+?)', text, re.I)
+    match = re.fullmatch(r'(open|visit|go to)( the website| website)?\s+(.+?)', text, re.I)
     if match:
-        return 'open_website', website_url(match.group(1))
+        if match.group(2) or match.group(1).casefold() == 'visit':
+            return 'open_website', website_url(match.group(3))
+        return destination(match.group(3))
     return 'conversation', None
+
+
+def destination(value):
+    name = value.strip().rstrip('.!?')
+    name = re.sub(r'^the\s+|\s+app$', '', name, flags=re.I).strip()
+    if (name.casefold() in SITES or '://' in name or
+            ('.' in name and not any(char.isspace() for char in name))):
+        return 'open_website', website_url(name)
+    return 'app', [name]
+
+
+def search_url(query):
+    return 'https://www.google.com/search?' + urlencode({'q': query})
 
 
 def website_url(value):
@@ -95,6 +156,26 @@ def read_inbox():
             'card': {'type': 'inbox', 'account': account, 'messages': messages}}
 
 
+def run_action(action, args):
+    try:
+        if action in {'app', 'script', 'files'}:
+            text = local_actions.run(action, args)
+        elif action == 'calendar':
+            text = calendar_actions.run(action, args)
+        elif action == 'home':
+            text = home_actions.run(args)
+        else:
+            if args:
+                raise ValueError('Use /actions to list commands.')
+            text = ACTION_HELP
+    except ValueError as error:
+        raise CommandError(str(error)) from None
+    # File contents, calendar details, and script output stay out of model history and cloud speech.
+    spoken = 'The result is on screen.'
+    return {'answer': text, 'spoken': spoken, 'model_missing': False, 'model': ACTION_MODELS[action],
+            'action': action, 'sources': [], 'local_action': True}
+
+
 def execute(question, history=None, *, agent=None):
     if agent is not None:
         return agents.run(agent, question, history)
@@ -108,13 +189,17 @@ def execute(question, history=None, *, agent=None):
         action = 'plan_day'
     if action == 'read_inbox':
         return read_inbox()
-    if action == 'open_website':
+    if action in ACTION_MODELS:
+        return run_action(action, target)
+    if action in {'open_website', 'search_web'}:
         opened = webbrowser.open(target, new=2)
         if not opened:
-            raise RuntimeError('The browser could not be launched. Use the website link shown on screen.')
-        text = f'I asked your browser to open {urlsplit(target).hostname}.'
+            raise RuntimeError('The browser could not be launched.')
+        text = ('I asked your browser to search the web.' if action == 'search_web' else
+                f'I asked your browser to open {urlsplit(target).hostname}.')
         return {'answer': text, 'spoken': text, 'model_missing': False, 'model': 'Website command',
-                'action': action, 'sources': [], 'card': {'type': 'website', 'url': target}}
+                'action': action, 'sources': [], 'local_action': True,
+                'card': {'type': 'website', 'url': target}}
     if action == 'plan_day':
         return plan_day(question, history)
     return {**conversation.answer(question, history), 'action': action}

@@ -28,6 +28,9 @@ MIC_RETRY_SECONDS = 2
 TASKS = {
     'read_inbox': ('Reading unread Gmail', 'Complete Google sign-in if your browser opens.'),
     'open_website': ('Opening website', 'Handing the link to your default browser.'),
+    'search_web': ('Searching the web', 'Opening results in your default browser.'),
+    'app': ('Opening app', 'Handing the command to Windows.'),
+    'calendar': ('Accessing Google Calendar', 'Complete Google sign-in if your browser opens.'),
 }
 
 
@@ -628,7 +631,7 @@ class Desktop:
                 self.hear(result['text'])
             elif kind == 'answer':
                 text = result['answer']
-                if not result.get('model_missing'):
+                if not result.get('model_missing') and not result.get('local_action'):
                     self.history = [*self.history, {'role': 'user', 'content': self.question},
                                     {'role': 'assistant', 'content': text}][-20:]
                 citations = [f'[{item["id"]}] {item["file"]}' +
